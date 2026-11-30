@@ -45,6 +45,15 @@ export const uploadAuctionImages = multer({
   },
 }).array('images', 5);
 
+export const uploadAvatar = multer({
+  storage,
+  fileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB
+    files: 1,
+  },
+}).single('avatar');
+
 export function handleUploadErrors(err, _req, res, next) {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
@@ -65,13 +74,21 @@ export function handleUploadErrors(err, _req, res, next) {
 }
 
 export function validateUploadedImages(req, res, next) {
-  if (!req.files || !Array.isArray(req.files) || req.files.length === 0) {
+  const filesToCheck = [];
+  if (req.file) {
+    filesToCheck.push(req.file);
+  }
+  if (req.files && Array.isArray(req.files)) {
+    filesToCheck.push(...req.files);
+  }
+
+  if (filesToCheck.length === 0) {
     return next();
   }
 
-  const allValid = req.files.every((file) => hasValidImageMagicBytes(file.path));
+  const allValid = filesToCheck.every((file) => hasValidImageMagicBytes(file.path));
   if (!allValid) {
-    cleanupUploadedFiles(req.files);
+    cleanupUploadedFiles(filesToCheck);
     return res.status(400).json({
       error: 'Unsupported or corrupted image file. Only valid JPEG, PNG, and WebP images are allowed.',
     });
