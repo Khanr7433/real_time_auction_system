@@ -19,6 +19,8 @@ export default function ProfilePage() {
   const [displayName, setDisplayName] = useState('');
   const [contactInfo, setContactInfo] = useState('');
   const [avatar, setAvatar] = useState('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -37,6 +39,37 @@ export default function ProfilePage() {
     }
   }, [user]);
 
+  useEffect(() => {
+    return () => {
+      if (avatarPreview) {
+        URL.revokeObjectURL(avatarPreview);
+      }
+    };
+  }, [avatarPreview]);
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Only JPEG, PNG, and WebP images are allowed for your profile picture');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Profile picture must be smaller than 5 MB');
+      e.target.value = '';
+      return;
+    }
+
+    if (avatarPreview) {
+      URL.revokeObjectURL(avatarPreview);
+    }
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+    setError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -49,14 +82,29 @@ export default function ProfilePage() {
 
     setIsSaving(true);
     try {
-      const res = await api.put('/users/profile', {
-        displayName,
-        contactInfo,
-        avatar,
-      });
+      let res;
+      if (avatarFile) {
+        const formData = new FormData();
+        formData.append('displayName', displayName.trim());
+        formData.append('contactInfo', contactInfo.trim());
+        formData.append('avatar', avatarFile);
+        res = await api.put('/users/profile', formData);
+      } else {
+        res = await api.put('/users/profile', {
+          displayName,
+          contactInfo,
+          avatar,
+        });
+      }
 
       if (res && res.user) {
         updateUser(res.user);
+        setAvatar(res.user.avatar || '');
+        setAvatarFile(null);
+        if (avatarPreview) {
+          URL.revokeObjectURL(avatarPreview);
+          setAvatarPreview(null);
+        }
         setMessage('Profile updated successfully');
       } else {
         setMessage('Profile saved');
@@ -98,9 +146,13 @@ export default function ProfilePage() {
         {/* User Card Overview */}
         <Card className="md:col-span-1 flex flex-col items-center text-center p-6 space-y-4 sm:opacity-100">
           <div className="size-20 rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center text-2xl font-bold text-foreground border border-neutral-300 dark:border-neutral-700 overflow-hidden">
-            {avatar ? (
+            {avatarPreview || avatar ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={getMediaUrl(avatar)} alt={user.displayName || user.email || 'User avatar'} className="size-full object-cover" />
+              <img
+                src={avatarPreview || getMediaUrl(avatar)}
+                alt={user.displayName || user.email || 'User avatar'}
+                className="size-full object-cover"
+              />
             ) : (
               user.displayName?.trim()?.[0]?.toUpperCase() || <User className="size-8" />
             )}
@@ -190,8 +242,26 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="space-y-1.5">
+                  <label htmlFor="profile-avatar-file" className="text-xs font-medium text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5">
+                    <ImageIcon className="size-3.5" /> Upload profile picture (optional, max 5 MB)
+                  </label>
+                  <Input
+                    id="profile-avatar-file"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleAvatarFileChange}
+                    className="cursor-pointer text-xs"
+                  />
+                  {avatarFile && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Selected: {avatarFile.name}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
                   <label htmlFor="profile-avatar" className="text-xs font-medium text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5">
-                    <ImageIcon className="size-3.5" /> Avatar image URL (optional)
+                    <ImageIcon className="size-3.5" /> Or avatar image URL (optional)
                   </label>
                   <Input
                     id="profile-avatar"
@@ -199,6 +269,7 @@ export default function ProfilePage() {
                     value={avatar}
                     onChange={(e) => setAvatar(e.target.value)}
                     placeholder="https://example.com/avatar.jpg"
+                    disabled={Boolean(avatarFile)}
                   />
                 </div>
 
