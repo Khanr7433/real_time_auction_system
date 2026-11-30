@@ -17,13 +17,26 @@ export interface AuthResponse {
   message?: string;
 }
 
+export interface AuthActionResult {
+  success: boolean;
+  requiresVerification?: boolean;
+  requiresOtp?: boolean;
+  email?: string;
+  message?: string;
+  error?: string;
+}
+
 export interface AuthContextType {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  register: (email: string, password: string, displayName: string) => Promise<{ success: boolean; error?: string }>;
+  login: (email: string, password: string) => Promise<AuthActionResult>;
+  verifyLoginOtp: (email: string, otp: string) => Promise<AuthActionResult>;
+  resendLoginOtp: (email: string) => Promise<AuthActionResult>;
+  register: (email: string, password: string, displayName: string) => Promise<AuthActionResult>;
+  verifyEmailOtp: (email: string, otp: string) => Promise<AuthActionResult>;
+  resendVerificationOtp: (email: string) => Promise<AuthActionResult>;
   logout: () => Promise<void>;
   updateUser: (updatedData: Partial<User>) => void;
 }

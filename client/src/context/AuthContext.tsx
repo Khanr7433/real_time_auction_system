@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
-import { User, AuthContextType } from '@/types/auth';
+import { User, AuthContextType, AuthActionResult } from '@/types/auth';
 import { api, ApiError } from '@/lib/api';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -123,38 +123,98 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, token, isLoading]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const persistSession = useCallback((res: any): AuthActionResult => {
+    const authUser = normalizeUser(res?.user);
+    if (res && res.token && authUser) {
+      setToken(res.token);
+      setUser(authUser);
+      localStorage.setItem(TOKEN_KEY, res.token);
+      localStorage.setItem(USER_KEY, JSON.stringify(authUser));
+      return { success: true };
+    }
+    return { success: false, error: 'Invalid response from server' };
+  }, []);
+
+  const login = useCallback(async (email: string, password: string): Promise<AuthActionResult> => {
     try {
       const res = await api.post('/auth/login', { email, password });
-      const loggedInUser = normalizeUser(res?.user);
-      if (res && res.token && loggedInUser) {
-        setToken(res.token);
-        setUser(loggedInUser);
-        localStorage.setItem(TOKEN_KEY, res.token);
-        localStorage.setItem(USER_KEY, JSON.stringify(loggedInUser));
-        return { success: true };
+      if (res?.requiresOtp) {
+        return {
+          success: true,
+          requiresOtp: true,
+          email: res.email || email,
+          message: res.message,
+        };
       }
-      return { success: false, error: 'Invalid response from server' };
+      return persistSession(res);
     } catch (err: any) {
       const message = err instanceof ApiError ? err.message : (err?.message || 'Login failed');
+      if (err instanceof ApiError && err.data?.requiresVerification) {
+        return {
+          success: false,
+          requiresVerification: true,
+          email: err.data.email || email,
+          error: message,
+        };
+      }
+      return { success: false, error: message };
+    }
+  }, [persistSession]);
+
+  const verifyLoginOtp = useCallback(async (email: string, otp: string): Promise<AuthActionResult> => {
+    try {
+      const res = await api.post('/auth/verify-login-otp', { email, otp });
+      return persistSession(res);
+    } catch (err: any) {
+      const message = err instanceof ApiError ? err.message : (err?.message || 'Verification failed');
+      return { success: false, error: message };
+    }
+  }, [persistSession]);
+
+  const resendLoginOtp = useCallback(async (email: string): Promise<AuthActionResult> => {
+    try {
+      const res = await api.post('/auth/resend-login-otp', { email });
+      return { success: true, message: res?.message };
+    } catch (err: any) {
+      const message = err instanceof ApiError ? err.message : (err?.message || 'Failed to resend code');
       return { success: false, error: message };
     }
   }, []);
 
-  const register = useCallback(async (email: string, password: string, displayName: string) => {
+  const register = useCallback(async (email: string, password: string, displayName: string): Promise<AuthActionResult> => {
     try {
       const res = await api.post('/auth/register', { email, password, displayName });
-      const newUser = normalizeUser(res?.user);
-      if (res && res.token && newUser) {
-        setToken(res.token);
-        setUser(newUser);
-        localStorage.setItem(TOKEN_KEY, res.token);
-        localStorage.setItem(USER_KEY, JSON.stringify(newUser));
-        return { success: true };
+      if (res?.requiresVerification) {
+        return {
+          success: true,
+          requiresVerification: true,
+          email: res.email || email,
+          message: res.message,
+        };
       }
-      return { success: false, error: 'Registration succeeded without token' };
+      return persistSession(res);
     } catch (err: any) {
       const message = err instanceof ApiError ? err.message : (err?.message || 'Registration failed');
+      return { success: false, error: message };
+    }
+  }, [persistSession]);
+
+  const verifyEmailOtp = useCallback(async (email: string, otp: string): Promise<AuthActionResult> => {
+    try {
+      const res = await api.post('/auth/verify-email', { email, otp });
+      return persistSession(res);
+    } catch (err: any) {
+      const message = err instanceof ApiError ? err.message : (err?.message || 'Verification failed');
+      return { success: false, error: message };
+    }
+  }, [persistSession]);
+
+  const resendVerificationOtp = useCallback(async (email: string): Promise<AuthActionResult> => {
+    try {
+      const res = await api.post('/auth/resend-verification', { email });
+      return { success: true, message: res?.message };
+    } catch (err: any) {
+      const message = err instanceof ApiError ? err.message : (err?.message || 'Failed to resend code');
       return { success: false, error: message };
     }
   }, []);
@@ -183,11 +243,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: !!user && !!token,
       isLoading,
       login,
+      verifyLoginOtp,
+      resendLoginOtp,
       register,
+      verifyEmailOtp,
+      resendVerificationOtp,
       logout,
       updateUser,
     }),
-    [user, token, isLoading, login, register, logout, updateUser]
+    [user, token, isLoading, login, verifyLoginOtp, resendLoginOtp, register, verifyEmailOtp, resendVerificationOtp, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
