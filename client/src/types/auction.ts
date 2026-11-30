@@ -22,7 +22,7 @@ export interface Auction {
   images: string[];
   startTime: string;
   endTime: string;
-  status: 'pending' | 'live' | 'completed' | 'unsold' | 'admin-terminated';
+  status: 'pending' | 'live' | 'completed' | 'unsold' | 'admin-terminated' | 'deleted';
   version: number;
   isFlagged?: boolean;
   flagReason?: string;

@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Chip } from '@/components/ui/chip';
 import { Alert } from '@/components/ui/alert';
 import { Card, CardBody } from '@/components/ui/card';
-import { ArrowLeft, Lock, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Lock, Upload } from 'lucide-react';
 
 const CATEGORIES = [
   'Electronics',
@@ -47,6 +47,7 @@ function EditAuctionInner({ params }: { params: Promise<{ id: string }> }) {
   const [condition, setCondition] = useState('good');
   const [startingBid, setStartingBid] = useState('');
   const [endTime, setEndTime] = useState('');
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,14 +101,44 @@ function EditAuctionInner({ params }: { params: Promise<{ id: string }> }) {
       ? auction.sellerId
       : auction?.sellerId?._id || auction?.sellerId?.id || '';
   const isOwner = Boolean(user && auction && (sellerId === user.id || user.role === 'admin'));
-  const isLocked = Boolean(auction && ((auction.bidCount ?? 0) > 0 || auction.status !== 'live'));
+  const isLocked = Boolean(
+    auction && ((auction.bidCount ?? 0) > 0 || (auction.status !== 'live' && auction.status !== 'pending'))
+  );
+  const remainingSlots = Math.max(0, 5 - (auction?.images?.length || 0));
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const filesArray = Array.from(e.target.files);
+    if (filesArray.length > remainingSlots) {
+      setError(`You can upload up to ${remainingSlots} more image(s) (max 5 total)`);
+      e.target.value = '';
+      setSelectedFiles([]);
+      return;
+    }
+    const invalidType = filesArray.some((f) => !['image/jpeg', 'image/png', 'image/webp'].includes(f.type));
+    if (invalidType) {
+      setError('Only JPEG, PNG, and WebP image files are allowed');
+      e.target.value = '';
+      setSelectedFiles([]);
+      return;
+    }
+    const oversized = filesArray.some((f) => f.size > 5 * 1024 * 1024);
+    if (oversized) {
+      setError('Each image file must be smaller than 5 MB');
+      e.target.value = '';
+      setSelectedFiles([]);
+      return;
+    }
+    setSelectedFiles(filesArray);
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auction || !isOwner) return;
     setError(null);
 
-    if (auction.bidCount > 0 || auction.status !== 'live') {
+    if (auction.bidCount > 0 || (auction.status !== 'live' && auction.status !== 'pending')) {
       setError('This auction can no longer be edited');
       return;
     }
@@ -126,14 +157,28 @@ function EditAuctionInner({ params }: { params: Promise<{ id: string }> }) {
 
     setIsSubmitting(true);
     try {
-      await api.put(`/auctions/${auctionId}`, {
-        title: title.trim(),
-        category,
-        description: description.trim(),
-        condition,
-        startingBid: numBid,
-        endTime: endDateTime.toISOString(),
-      });
+      if (selectedFiles.length > 0) {
+        const formData = new FormData();
+        formData.append('title', title.trim());
+        formData.append('category', category);
+        formData.append('description', description.trim());
+        formData.append('condition', condition);
+        formData.append('startingBid', numBid.toString());
+        formData.append('endTime', endDateTime.toISOString());
+        for (const file of selectedFiles) {
+          formData.append('images', file);
+        }
+        await api.put(`/auctions/${auctionId}`, formData);
+      } else {
+        await api.put(`/auctions/${auctionId}`, {
+          title: title.trim(),
+          category,
+          description: description.trim(),
+          condition,
+          startingBid: numBid,
+          endTime: endDateTime.toISOString(),
+        });
+      }
 
       router.push('/dashboard');
     } catch (err: any) {
@@ -341,7 +386,7 @@ function EditAuctionInner({ params }: { params: Promise<{ id: string }> }) {
                       id="edit-starting-bid"
                       type="number"
                       min="1"
-                      step="1"
+                      step="0.01"
                       value={startingBid}
                       onChange={(e) => setStartingBid(e.target.value)}
                       required
@@ -361,6 +406,27 @@ function EditAuctionInner({ params }: { params: Promise<{ id: string }> }) {
                     />
                   </div>
                 </div>
+
+                {remainingSlots > 0 && (
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-images" className="text-xs font-medium text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5">
+                      <Upload className="size-3.5" /> Add more photos (up to {remainingSlots} more, max 5 MB each)
+                    </label>
+                    <Input
+                      id="edit-images"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={handleFileChange}
+                      className="cursor-pointer text-xs"
+                    />
+                    {selectedFiles.length > 0 && (
+                      <p className="text-[11px] text-neutral-500 pt-1">
+                        Selected {selectedFiles.length} file(s): {selectedFiles.map((f) => f.name).join(', ')}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <Button
                   type="submit"

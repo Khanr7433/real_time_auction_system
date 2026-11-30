@@ -238,7 +238,9 @@ export default function SellerDashboardPage() {
           ) : (
             <div className="space-y-3">
               {myListings.map((listing) => {
-                const isLocked = listing.bidCount > 0 || listing.status !== 'live';
+                const isLocked =
+                  listing.bidCount > 0 ||
+                  (listing.status !== 'live' && listing.status !== 'pending');
                 return (
                   <div
                     key={listing._id}

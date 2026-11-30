@@ -257,7 +257,7 @@ export default function CreateAuctionPage() {
                     id="create-starting-bid"
                     type="number"
                     min="1"
-                    step="1"
+                    step="0.01"
                     placeholder="e.g. 50"
                     value={startingBid}
                     onChange={(e) => setStartingBid(e.target.value)}

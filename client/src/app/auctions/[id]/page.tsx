@@ -212,18 +212,14 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
           setTimeRemaining(data.secondsLeft);
         }
 
-        const rawName = data.bidderName || 'Bidder';
-        const masked =
-          rawName.length > 2
-            ? `${rawName[0]}***${rawName[rawName.length - 1]}`
-            : `${rawName[0]}*`;
+        const bidderName = data.bidderName || 'Bidder';
 
         setBidHistory((prev) => [
           {
             _id: `bid-${Date.now()}`,
             amount: data.currentBid,
             createdAt: new Date().toISOString(),
-            bidderName: masked,
+            bidderName,
             bidderId: data.highestBidderId,
           },
           ...prev,
@@ -237,7 +233,7 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
         setBidError(null);
         setBidSuccess(
           `Bid of $${data.currentBid.toLocaleString()} accepted${
-            data.bidderName ? ` from ${masked}` : ''
+            data.bidderName ? ` from ${bidderName}` : ''
           }!`
         );
 
@@ -305,7 +301,13 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
       }
     };
 
+    const handleSocketDisconnect = () => {
+      isSubmittingBidRef.current = false;
+      setIsSubmittingBid(false);
+    };
+
     socket.on('connect', joinRoom);
+    socket.on('disconnect', handleSocketDisconnect);
     socket.on('error', handleSocketError);
     socket.on('auction_state', handleAuctionState);
     socket.on('bid_updated', handleBidUpdated);
@@ -317,6 +319,7 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
     return () => {
       socket.emit('leave_auction', { auctionId });
       socket.off('connect', joinRoom);
+      socket.off('disconnect', handleSocketDisconnect);
       socket.off('error', handleSocketError);
       socket.off('auction_state', handleAuctionState);
       socket.off('bid_updated', handleBidUpdated);
@@ -630,7 +633,7 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
                       id="bid-amount-input"
                       type="number"
                       min={minRequiredBid}
-                      step="1"
+                      step="0.01"
                       placeholder={`Enter at least $${minRequiredBid}`}
                       value={bidAmount}
                       onChange={(e) => setBidAmount(e.target.value)}
@@ -729,6 +732,7 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
               placeholder="e.g. Item not as described, suspicious bidding"
               value={disputeTitle}
               onChange={(e) => setDisputeTitle(e.target.value)}
+              maxLength={200}
               disabled={isSubmittingDispute}
             />
           </div>
@@ -743,6 +747,7 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
               placeholder="Describe the problem, communication breakdown, or listing inaccuracy in detail..."
               value={disputeDescription}
               onChange={(e) => setDisputeDescription(e.target.value)}
+              maxLength={2000}
               disabled={isSubmittingDispute}
               required
             />
