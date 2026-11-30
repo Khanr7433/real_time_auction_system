@@ -1,7 +1,8 @@
 import User from '../models/User.js';
 import { Auction } from '../models/Auction.js';
 import { Bid } from '../models/Bid.js';
-import { isValidAvatarUrl } from '../utils/validation.js';
+import { cleanupUploadedFiles, isValidAvatarUrl } from '../utils/validation.js';
+import { resolveUploadedMediaUrl } from '../services/cloudinary.service.js';
 
 // GET /api/users/profile
 const getProfile = async (req, res, next) => {
@@ -33,17 +34,21 @@ const updateProfile = async (req, res, next) => {
     const updates = {};
     if (displayName !== undefined) {
       if (typeof displayName !== 'string' || !displayName.trim()) {
+        if (req.file) cleanupUploadedFiles([req.file]);
         return res.status(400).json({ error: 'Display name must be a non-empty string' });
       }
       updates.displayName = displayName.trim();
     }
     if (contactInfo !== undefined) {
       if (typeof contactInfo !== 'string') {
+        if (req.file) cleanupUploadedFiles([req.file]);
         return res.status(400).json({ error: 'Contact info must be a string' });
       }
       updates.contactInfo = contactInfo.trim();
     }
-    if (avatar !== undefined) {
+    if (req.file) {
+      updates.avatar = await resolveUploadedMediaUrl(req.file, { folder: 'bidnow/avatars' });
+    } else if (avatar !== undefined) {
       if (!isValidAvatarUrl(avatar)) {
         return res.status(400).json({ error: 'Avatar must be a valid http(s) URL or /uploads/ path' });
       }
@@ -71,6 +76,7 @@ const updateProfile = async (req, res, next) => {
       },
     });
   } catch (err) {
+    if (req.file) cleanupUploadedFiles([req.file]);
     next(err);
   }
 };

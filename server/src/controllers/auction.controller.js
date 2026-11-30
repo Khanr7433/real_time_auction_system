@@ -1,6 +1,7 @@
 import { Auction } from '../models/Auction.js';
 import { Bid } from '../models/Bid.js';
 import auctionTimerService from '../services/auctionTimer.service.js';
+import { resolveUploadedMediaUrl } from '../services/cloudinary.service.js';
 import {
   cleanupStoredImages,
   cleanupUploadedFiles,
@@ -53,12 +54,13 @@ export async function createAuction(req, res) {
       return res.status(400).json({ error: 'Auction end time must be in the future' });
     }
 
-    const images = req.files && Array.isArray(req.files)
-      ? req.files.slice(0, 5).map((f) => `/uploads/${f.filename}`)
-      : [];
+    const acceptedFiles = req.files && Array.isArray(req.files) ? req.files.slice(0, 5) : [];
     if (req.files && Array.isArray(req.files) && req.files.length > 5) {
       cleanupUploadedFiles(req.files.slice(5));
     }
+    const images = acceptedFiles.length > 0
+      ? await Promise.all(acceptedFiles.map((f) => resolveUploadedMediaUrl(f, { folder: 'bidnow/auctions' })))
+      : [];
 
     const auction = await Auction.create({
       sellerId: req.user.id,
@@ -178,7 +180,10 @@ export async function updateAuction(req, res) {
       cleanupUploadedFiles(rejectedFiles);
 
       if (acceptedFiles.length > 0) {
-        updates.images = [...existing, ...acceptedFiles.map((f) => `/uploads/${f.filename}`)];
+        const uploadedUrls = await Promise.all(
+          acceptedFiles.map((f) => resolveUploadedMediaUrl(f, { folder: 'bidnow/auctions' }))
+        );
+        updates.images = [...existing, ...uploadedUrls];
       }
     }
 
