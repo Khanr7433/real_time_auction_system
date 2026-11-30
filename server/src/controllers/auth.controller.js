@@ -5,6 +5,20 @@ import emailService from '../services/email.service.js';
 
 const GENERIC_FORGOT_PASSWORD_MESSAGE =
   'If this email is registered, a password reset link has been sent.';
+const GENERIC_RESEND_VERIFICATION_MESSAGE =
+  'If this email is pending verification, a new code has been sent.';
+const GENERIC_RESEND_LOGIN_OTP_MESSAGE =
+  'If an active sign-in is pending, a new code has been sent.';
+const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_OTP_ATTEMPTS = 5;
+
+function generateOtpCode() {
+  return crypto.randomInt(100000, 1000000).toString();
+}
+
+function hashSecret(value) {
+  return crypto.createHash('sha256').update(value).digest('hex');
+}
 
 // POST /api/auth/register
 const register = async (req, res, next) => {
@@ -29,27 +43,136 @@ const register = async (req, res, next) => {
     // Check duplicate email
     const normalizedEmail = email.toLowerCase().trim();
     const existingUser = await User.findOne({ email: normalizedEmail });
-    if (existingUser) {
+    if (existingUser && existingUser.isEmailVerified !== false) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
 
-    // Hash password & create user
     const passwordHash = await User.hashPassword(password);
-    const user = await User.create({
-      email: normalizedEmail,
-      passwordHash,
-      displayName: displayName?.trim() || normalizedEmail.split('@')[0],
-      contactInfo: contactInfo?.trim() || '',
-      role: 'user',
+    const otp = generateOtpCode();
+    const otpHash = hashSecret(otp);
+    const otpExpires = new Date(Date.now() + OTP_EXPIRY_MS);
+
+    let user;
+    if (existingUser && existingUser.isEmailVerified === false) {
+      existingUser.passwordHash = passwordHash;
+      existingUser.displayName = displayName?.trim() || existingUser.displayName || normalizedEmail.split('@')[0];
+      existingUser.contactInfo = contactInfo?.trim() || existingUser.contactInfo || '';
+      existingUser.emailVerificationOtpHash = otpHash;
+      existingUser.emailVerificationOtpExpires = otpExpires;
+      existingUser.otpAttempts = 0;
+      await existingUser.save();
+      user = existingUser;
+    } else {
+      user = await User.create({
+        email: normalizedEmail,
+        passwordHash,
+        displayName: displayName?.trim() || normalizedEmail.split('@')[0],
+        contactInfo: contactInfo?.trim() || '',
+        role: 'user',
+        isEmailVerified: false,
+        emailVerificationOtpHash: otpHash,
+        emailVerificationOtpExpires: otpExpires,
+        otpAttempts: 0,
+      });
+    }
+
+    await emailService.sendVerificationOtpEmail({
+      to: user.email,
+      otp,
     });
+
+    return res.status(201).json({
+      message: 'Verification code sent to your email. Please verify to activate your account.',
+      requiresVerification: true,
+      email: user.email,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/auth/verify-email
+const verifyEmail = async (req, res, next) => {
+  try {
+    const { email, otp } = req.body || {};
+
+    if (typeof email !== 'string' || typeof otp !== 'string' || !email.trim() || !otp.trim()) {
+      return res.status(400).json({ error: 'Email and verification code are required' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user || user.isEmailVerified !== false) {
+      return res.status(400).json({ error: 'Verification code is invalid or has expired' });
+    }
+
+    if ((user.otpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      user.emailVerificationOtpHash = null;
+      user.emailVerificationOtpExpires = null;
+      await user.save();
+      return res.status(429).json({ error: 'Too many invalid attempts. Please request a new verification code.' });
+    }
+
+    if (
+      !user.emailVerificationOtpHash ||
+      !user.emailVerificationOtpExpires ||
+      user.emailVerificationOtpExpires <= new Date()
+    ) {
+      return res.status(400).json({ error: 'Verification code is invalid or has expired' });
+    }
+
+    if (hashSecret(otp.trim()) !== user.emailVerificationOtpHash) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      await user.save();
+      return res.status(400).json({ error: 'Verification code is invalid or has expired' });
+    }
+
+    user.isEmailVerified = true;
+    user.emailVerificationOtpHash = null;
+    user.emailVerificationOtpExpires = null;
+    user.otpAttempts = 0;
+    await user.save();
 
     const token = generateToken(user);
 
-    return res.status(201).json({
-      message: 'User registered successfully',
+    return res.status(200).json({
+      message: 'Email verified successfully',
       token,
       user: user.toJSON(),
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/auth/resend-verification
+const resendVerification = async (req, res, next) => {
+  try {
+    const { email } = req.body || {};
+    if (typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user || user.isEmailVerified !== false) {
+      return res.status(200).json({ message: GENERIC_RESEND_VERIFICATION_MESSAGE });
+    }
+
+    const otp = generateOtpCode();
+    user.emailVerificationOtpHash = hashSecret(otp);
+    user.emailVerificationOtpExpires = new Date(Date.now() + OTP_EXPIRY_MS);
+    user.otpAttempts = 0;
+    await user.save();
+
+    await emailService.sendVerificationOtpEmail({
+      to: user.email,
+      otp,
+    });
+
+    return res.status(200).json({ message: GENERIC_RESEND_VERIFICATION_MESSAGE });
   } catch (err) {
     next(err);
   }
@@ -81,6 +204,88 @@ const login = async (req, res, next) => {
       return res.status(403).json({ error: 'Your account has been suspended. Please contact support.' });
     }
 
+    if (user.isEmailVerified === false) {
+      const verificationOtp = generateOtpCode();
+      user.emailVerificationOtpHash = hashSecret(verificationOtp);
+      user.emailVerificationOtpExpires = new Date(Date.now() + OTP_EXPIRY_MS);
+      user.otpAttempts = 0;
+      await user.save();
+
+      await emailService.sendVerificationOtpEmail({
+        to: user.email,
+        otp: verificationOtp,
+      });
+
+      return res.status(403).json({
+        error: 'Please verify your email address before signing in. A new code has been sent.',
+        requiresVerification: true,
+        email: user.email,
+      });
+    }
+
+    const otp = generateOtpCode();
+    user.loginOtpHash = hashSecret(otp);
+    user.loginOtpExpires = new Date(Date.now() + OTP_EXPIRY_MS);
+    user.otpAttempts = 0;
+    await user.save();
+
+    await emailService.sendLoginOtpEmail({
+      to: user.email,
+      otp,
+    });
+
+    return res.status(200).json({
+      message: 'A 6-digit login code has been sent to your email.',
+      requiresOtp: true,
+      email: user.email,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/auth/verify-login-otp
+const verifyLoginOtp = async (req, res, next) => {
+  try {
+    const { email, otp } = req.body || {};
+
+    if (typeof email !== 'string' || typeof otp !== 'string' || !email.trim() || !otp.trim()) {
+      return res.status(400).json({ error: 'Email and login code are required' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user) {
+      return res.status(401).json({ error: 'Login code is invalid or has expired' });
+    }
+
+    if (user.isSuspended) {
+      return res.status(403).json({ error: 'Your account has been suspended. Please contact support.' });
+    }
+
+    if ((user.otpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      user.loginOtpHash = null;
+      user.loginOtpExpires = null;
+      await user.save();
+      return res.status(429).json({ error: 'Too many invalid attempts. Please sign in again to request a new code.' });
+    }
+
+    if (!user.loginOtpHash || !user.loginOtpExpires || user.loginOtpExpires <= new Date()) {
+      return res.status(401).json({ error: 'Login code is invalid or has expired' });
+    }
+
+    if (hashSecret(otp.trim()) !== user.loginOtpHash) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      await user.save();
+      return res.status(401).json({ error: 'Login code is invalid or has expired' });
+    }
+
+    user.loginOtpHash = null;
+    user.loginOtpExpires = null;
+    user.otpAttempts = 0;
+    await user.save();
+
     const token = generateToken(user);
 
     return res.status(200).json({
@@ -88,6 +293,38 @@ const login = async (req, res, next) => {
       token,
       user: user.toJSON(),
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/auth/resend-login-otp
+const resendLoginOtp = async (req, res, next) => {
+  try {
+    const { email } = req.body || {};
+    if (typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user || user.isSuspended || user.isEmailVerified === false || !user.loginOtpHash) {
+      return res.status(200).json({ message: GENERIC_RESEND_LOGIN_OTP_MESSAGE });
+    }
+
+    const otp = generateOtpCode();
+    user.loginOtpHash = hashSecret(otp);
+    user.loginOtpExpires = new Date(Date.now() + OTP_EXPIRY_MS);
+    user.otpAttempts = 0;
+    await user.save();
+
+    await emailService.sendLoginOtpEmail({
+      to: user.email,
+      otp,
+    });
+
+    return res.status(200).json({ message: GENERIC_RESEND_LOGIN_OTP_MESSAGE });
   } catch (err) {
     next(err);
   }
@@ -184,7 +421,11 @@ const resetPassword = async (req, res, next) => {
 
 export {
   register,
+  verifyEmail,
+  resendVerification,
   login,
+  verifyLoginOtp,
+  resendLoginOtp,
   logout,
   forgotPassword,
   resetPassword,

@@ -43,6 +43,30 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    emailVerificationOtpHash: {
+      type: String,
+      default: null,
+    },
+    emailVerificationOtpExpires: {
+      type: Date,
+      default: null,
+    },
+    loginOtpHash: {
+      type: String,
+      default: null,
+    },
+    loginOtpExpires: {
+      type: Date,
+      default: null,
+    },
+    otpAttempts: {
+      type: Number,
+      default: 0,
+    },
     tokenVersion: {
       type: Number,
       default: 0,
@@ -79,6 +103,11 @@ userSchema.methods.toJSON = function () {
   delete obj.passwordHash;
   delete obj.resetPasswordToken;
   delete obj.resetPasswordExpires;
+  delete obj.emailVerificationOtpHash;
+  delete obj.emailVerificationOtpExpires;
+  delete obj.loginOtpHash;
+  delete obj.loginOtpExpires;
+  delete obj.otpAttempts;
   return obj;
 };
 
