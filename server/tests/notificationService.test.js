@@ -11,7 +11,7 @@ describe('NotificationService', () => {
     const origIo = notificationService.io;
     const emitted = [];
 
-    notificationService.setIO({
+    notificationService.init({
       to(room) {
         return {
           emit(event, payload) {
@@ -46,7 +46,7 @@ describe('NotificationService', () => {
     } finally {
       User.find = origUserFind;
       Notification.insertMany = origInsertMany;
-      notificationService.setIO(origIo);
+      notificationService.init(origIo);
     }
   });
 });

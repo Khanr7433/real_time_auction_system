@@ -1,4 +1,4 @@
-import { verifyToken, isTokenInvalidated } from '../utils/token.js';
+import { verifyToken } from '../utils/token.js';
 import User from '../models/User.js';
 
 const authenticate = async (req, res, next) => {
@@ -9,14 +9,17 @@ const authenticate = async (req, res, next) => {
     }
 
     const token = authHeader.split(' ')[1];
-    if (!token || isTokenInvalidated(token)) {
-      return res.status(401).json({ error: 'Token has been invalidated. Please log in again.' });
+    if (!token) {
+      return res.status(401).json({ error: 'Authentication required. Missing or malformed token.' });
     }
 
     let decoded;
     try {
       decoded = verifyToken(token);
     } catch (err) {
+      if (err.message === 'Token has been invalidated') {
+        return res.status(401).json({ error: 'Token has been invalidated. Please log in again.' });
+      }
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
 

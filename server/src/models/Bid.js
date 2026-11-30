@@ -19,10 +19,6 @@ const bidSchema = new mongoose.Schema(
       required: [true, 'Bid amount is required'],
       min: [0.01, 'Bid amount must be greater than zero'],
     },
-    createdAt: {
-      type: Date,
-      default: Date.now,
-    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },

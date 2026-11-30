@@ -10,5 +10,5 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
-export { requireAdmin, requireAdmin as isAdmin };
+export { requireAdmin };
 export default requireAdmin;

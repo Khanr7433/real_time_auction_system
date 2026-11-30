@@ -40,10 +40,6 @@ const notificationSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
-    createdAt: {
-      type: Date,
-      default: Date.now,
-    },
   },
   {
     timestamps: { createdAt: true, updatedAt: true },

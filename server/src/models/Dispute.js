@@ -48,10 +48,6 @@ const disputeSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
-    createdAt: {
-      type: Date,
-      default: Date.now,
-    },
   },
   {
     timestamps: { createdAt: true, updatedAt: true },

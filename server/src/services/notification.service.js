@@ -10,10 +10,6 @@ class NotificationService {
     this.io = io;
   }
 
-  setIO(io) {
-    this.io = io;
-  }
-
   /**
    * Persists a notification to MongoDB and delivers it via WebSocket if the user is connected.
    */
