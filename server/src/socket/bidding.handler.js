@@ -80,28 +80,31 @@ export function registerBiddingHandlers(io, socket) {
       }
 
       if (socket.handshakeToken && isTokenInvalidated(socket.handshakeToken)) {
-        socket.disconnect(true);
-        return socket.emit('bid_rejected', {
+        socket.emit('bid_rejected', {
           reason: 'Session has been invalidated. Please sign in again.',
         });
+        setTimeout(() => socket.disconnect(true), 25);
+        return;
       }
 
       // Re-verify live suspension & tokenVersion state on active sockets
       const liveUser = await User.findById(socket.userId).select('isSuspended tokenVersion').lean();
       if (!liveUser || liveUser.isSuspended) {
-        socket.disconnect(true);
-        return socket.emit('bid_rejected', {
+        socket.emit('bid_rejected', {
           reason: 'Your account is suspended or unavailable.',
         });
+        setTimeout(() => socket.disconnect(true), 25);
+        return;
       }
 
       const socketVersion = typeof socket.user.tokenVersion === 'number' ? socket.user.tokenVersion : 0;
       const dbVersion = typeof liveUser.tokenVersion === 'number' ? liveUser.tokenVersion : 0;
       if (socketVersion !== dbVersion) {
-        socket.disconnect(true);
-        return socket.emit('bid_rejected', {
+        socket.emit('bid_rejected', {
           reason: 'Session expired. Please sign in again.',
         });
+        setTimeout(() => socket.disconnect(true), 25);
+        return;
       }
 
       const { auctionId, amount } = data || {};
