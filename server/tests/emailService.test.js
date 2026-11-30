@@ -35,4 +35,33 @@ describe('EmailService', () => {
       /Recipient email and resetToken are required/
     );
   });
+
+  test('sendVerificationOtpEmail and sendLoginOtpEmail dispatch 6-digit codes', async () => {
+    const sentMessages = [];
+    emailService.setTransport({
+      async sendMail(mail) {
+        sentMessages.push(mail);
+        return { messageId: 'otp-msg' };
+      },
+    });
+
+    try {
+      const verifyResult = await emailService.sendVerificationOtpEmail({
+        to: 'new@example.com',
+        otp: '123456',
+      });
+      const loginResult = await emailService.sendLoginOtpEmail({
+        to: 'user@example.com',
+        otp: '654321',
+      });
+
+      assert.equal(verifyResult.delivered, true);
+      assert.equal(loginResult.delivered, true);
+      assert.equal(sentMessages.length, 2);
+      assert.match(sentMessages[0].text, /123456/);
+      assert.match(sentMessages[1].text, /654321/);
+    } finally {
+      emailService.setTransport(null);
+    }
+  });
 });
