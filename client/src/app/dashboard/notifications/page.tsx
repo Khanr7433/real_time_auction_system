@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -38,6 +38,7 @@ export default function NotificationsPage() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const seenNotificationIdsRef = useRef<Set<string>>(new Set());
 
   const emitUnreadSync = useCallback((count: number) => {
     if (typeof window !== 'undefined') {
@@ -59,7 +60,11 @@ export default function NotificationsPage() {
         }
 
         const data: NotificationsResponse = await api.get(`/notifications?${queryParams.toString()}`);
-        setNotifications(data.notifications || []);
+        const list = data.notifications || [];
+        for (const item of list) {
+          if (item._id) seenNotificationIdsRef.current.add(item._id);
+        }
+        setNotifications(list);
         setTotal(data.total || 0);
         const nextUnread = data.unreadCount || 0;
         setUnreadCount(nextUnread);
@@ -85,12 +90,21 @@ export default function NotificationsPage() {
     if (!socket) return;
 
     const handleNewNotification = (notif: NotificationItem) => {
-      setNotifications((prev) => {
-        if (notif._id && prev.some((item) => item._id === notif._id)) {
-          return prev;
-        }
-        return [notif, ...prev];
-      });
+      if (notif._id && seenNotificationIdsRef.current.has(notif._id)) {
+        return;
+      }
+      if (notif._id) {
+        seenNotificationIdsRef.current.add(notif._id);
+      }
+
+      if (page === 1 && (filter === 'all' || !notif.isRead)) {
+        setNotifications((prev) => {
+          if (notif._id && prev.some((item) => item._id === notif._id)) {
+            return prev;
+          }
+          return [notif, ...prev].slice(0, 15);
+        });
+      }
       if (notif._id) {
         setUnreadCount((prev) => prev + 1);
       }
@@ -102,7 +116,7 @@ export default function NotificationsPage() {
     return () => {
       socket.off('notification', handleNewNotification);
     };
-  }, [socket]);
+  }, [socket, page, filter]);
 
   const handleMarkAsRead = async (notif: NotificationItem, e?: React.MouseEvent) => {
     e?.stopPropagation();

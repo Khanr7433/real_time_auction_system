@@ -162,6 +162,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     socket.on('auction_ending_soon', handleEndingSoon);
     socket.on('ending_soon', handleEndingSoon);
     socket.on('system_announcement', handleSystemAnnouncement);
+    socket.on('system', handleSystemAnnouncement);
 
     return () => {
       socket.off('outbid', handleOutbid);
@@ -171,6 +172,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       socket.off('auction_ending_soon', handleEndingSoon);
       socket.off('ending_soon', handleEndingSoon);
       socket.off('system_announcement', handleSystemAnnouncement);
+      socket.off('system', handleSystemAnnouncement);
     };
   }, [socket, addToast]);
 
