@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { deleteFromCloudinary } from '../services/cloudinary.service.js';
 import mongoose from 'mongoose';
 
 const UPLOADS_DIR = path.resolve(import.meta.dirname, '../../uploads');
@@ -97,20 +98,28 @@ export function cleanupUploadedFiles(files) {
 }
 
 /**
- * Removes persisted /uploads/* image paths from server/uploads safely.
+ * Removes persisted /uploads/* image paths from server/uploads and Cloudinary URLs safely.
  */
-export function cleanupStoredImages(images) {
+export async function cleanupStoredImages(images) {
   if (!Array.isArray(images)) return;
+  const remoteDeletions = [];
   for (const imgUrl of images) {
-    if (typeof imgUrl !== 'string' || !imgUrl.startsWith('/uploads/')) continue;
-    try {
-      const filename = path.basename(imgUrl);
-      const filepath = path.join(UPLOADS_DIR, filename);
-      if (fs.existsSync(filepath)) {
-        fs.unlinkSync(filepath);
+    if (typeof imgUrl !== 'string') continue;
+    if (imgUrl.startsWith('/uploads/')) {
+      try {
+        const filename = path.basename(imgUrl);
+        const filepath = path.join(UPLOADS_DIR, filename);
+        if (fs.existsSync(filepath)) {
+          fs.unlinkSync(filepath);
+        }
+      } catch {
+        // Ignore cleanup failure
       }
-    } catch {
-      // Ignore cleanup failure
+    } else if (imgUrl.includes('res.cloudinary.com')) {
+      remoteDeletions.push(deleteFromCloudinary(imgUrl).catch(() => {}));
     }
+  }
+  if (remoteDeletions.length > 0) {
+    await Promise.allSettled(remoteDeletions);
   }
 }

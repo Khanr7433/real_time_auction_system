@@ -235,7 +235,7 @@ export async function deleteAuction(req, res) {
       return res.status(403).json({ error: 'Listing cannot be deleted after bids have been placed' });
     }
 
-    cleanupStoredImages(deleted.images);
+    await cleanupStoredImages(deleted.images);
     auctionTimerService.warningSent.delete(id);
 
     const io = req.app?.get?.('io');

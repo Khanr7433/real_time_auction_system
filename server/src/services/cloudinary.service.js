@@ -72,3 +72,38 @@ export async function resolveUploadedMediaUrl(file, { folder = 'bidnow' } = {}) 
   const uploaded = await uploadOnCloudinary(file.path, { folder });
   return uploaded?.secure_url || uploaded?.url || `/uploads/${file.filename}`;
 }
+
+export function extractCloudinaryPublicId(url) {
+  if (typeof url !== 'string' || !url.includes('res.cloudinary.com')) {
+    return null;
+  }
+  const match = url.match(/\/upload\/(?:v\d+\/)?(.+?)\.[a-z0-9]+(?:\?.*)?$/i);
+  return match ? match[1] : null;
+}
+
+export async function deleteFromCloudinary(url) {
+  if (!isCloudinaryConfigured()) {
+    return { deleted: false, reason: 'not_configured' };
+  }
+  const publicId = extractCloudinaryPublicId(url);
+  if (!publicId) {
+    return { deleted: false, reason: 'invalid_url' };
+  }
+
+  let uploader = customUploader;
+  if (!uploader) {
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
+    });
+    uploader = cloudinary.uploader;
+  }
+
+  if (typeof uploader.destroy !== 'function') {
+    return { deleted: false, reason: 'destroy_unavailable' };
+  }
+
+  const result = await uploader.destroy(publicId);
+  return { deleted: true, publicId, result };
+}
