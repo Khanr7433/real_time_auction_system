@@ -6,8 +6,11 @@ import path from 'node:path';
 import {
   uploadOnCloudinary,
   resolveUploadedMediaUrl,
+  extractCloudinaryPublicId,
+  deleteFromCloudinary,
   setCloudinaryUploader,
 } from '../src/services/cloudinary.service.js';
+import { cleanupStoredImages } from '../src/utils/validation.js';
 
 describe('CloudinaryService', () => {
   test('uploadOnCloudinary uploads file, returns response, and removes temp file', async () => {
@@ -71,6 +74,29 @@ describe('CloudinaryService', () => {
       if (origName !== undefined) process.env.CLOUDINARY_CLOUD_NAME = origName;
       if (origKey !== undefined) process.env.CLOUDINARY_API_KEY = origKey;
       if (origSecret !== undefined) process.env.CLOUDINARY_API_SECRET = origSecret;
+    }
+  });
+
+  test('extractCloudinaryPublicId and cleanupStoredImages destroy Cloudinary assets', async () => {
+    const sampleUrl = 'https://res.cloudinary.com/demo/image/upload/v1700000000/bidnow/auctions/item-1.webp';
+    assert.equal(extractCloudinaryPublicId(sampleUrl), 'bidnow/auctions/item-1');
+    assert.equal(extractCloudinaryPublicId('/uploads/local.png'), null);
+
+    const destroyed = [];
+    setCloudinaryUploader({
+      async destroy(publicId) {
+        destroyed.push(publicId);
+        return { result: 'ok' };
+      },
+    });
+
+    try {
+      const res = await deleteFromCloudinary(sampleUrl);
+      assert.equal(res.deleted, true);
+      await cleanupStoredImages([sampleUrl]);
+      assert.deepEqual(destroyed, ['bidnow/auctions/item-1', 'bidnow/auctions/item-1']);
+    } finally {
+      setCloudinaryUploader(null);
     }
   });
 });
