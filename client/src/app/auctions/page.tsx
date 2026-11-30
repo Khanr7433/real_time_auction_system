@@ -387,7 +387,7 @@ export default function AuctionsBrowsePage() {
                       <Tag className="size-3" />
                       <span>{auction.category}</span>
                     </div>
-                    <h3 className="font-display text-sm font-semibold leading-snug line-clamp-2 text-foreground group-hover:text-yellow-800 dark:group-hover:text-orange-100 transition-colors">
+                    <h3 className="font-display text-sm font-semibold leading-snug line-clamp-2 text-foreground group-hover:text-brand transition-colors">
                       {auction.title}
                     </h3>
                   </div>
@@ -420,6 +420,7 @@ export default function AuctionsBrowsePage() {
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-2 pt-6">
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -431,6 +432,7 @@ export default function AuctionsBrowsePage() {
             Page {page} of {totalPages}
           </span>
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}

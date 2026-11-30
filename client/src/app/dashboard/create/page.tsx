@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert } from '@/components/ui/alert';
 import { Card, CardBody } from '@/components/ui/card';
@@ -198,36 +199,38 @@ export default function CreateAuctionPage() {
                   <label htmlFor="create-category" className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
                     Category
                   </label>
-                  <select
+                  <Select
                     id="create-category"
+                    wrapperClassName="w-full"
+                    className="w-full"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-neutral-300 bg-white/70 px-3 py-2 text-sm text-neutral-900 dark:border-neutral-800 dark:bg-black/30 dark:text-neutral-100"
                   >
                     {CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">
                   <label htmlFor="create-condition" className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
                     Item condition
                   </label>
-                  <select
+                  <Select
                     id="create-condition"
+                    wrapperClassName="w-full"
+                    className="w-full"
                     value={condition}
                     onChange={(e) => setCondition(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-neutral-300 bg-white/70 px-3 py-2 text-sm text-neutral-900 dark:border-neutral-800 dark:bg-black/30 dark:text-neutral-100"
                   >
                     {CONDITIONS.map((cond) => (
                       <option key={cond.value} value={cond.value}>
                         {cond.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
 

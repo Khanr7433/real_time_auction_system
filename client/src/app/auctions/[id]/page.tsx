@@ -560,7 +560,7 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
             {/* Countdown Banner */}
             <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100/60 dark:bg-black/30 flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
-                <Clock className="size-4 text-yellow-800 dark:text-orange-200" />
+                <Clock className="size-4 text-foreground" />
                 <span>Time remaining:</span>
               </div>
               <span className="font-mono text-lg font-bold text-foreground">
@@ -586,14 +586,14 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
 
             {/* Bidding Feedback Messages */}
             {bidSuccess && (
-              <div className="p-3 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs flex items-center gap-1.5">
+              <div className="p-3 rounded-md bg-card-fill border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs flex items-center gap-1.5">
                 <CheckCircle2 className="size-3.5 shrink-0" />
                 <span>{bidSuccess}</span>
               </div>
             )}
 
             {bidError && (
-              <div className="p-3 rounded-md bg-red-500/10 border border-red-500/30 text-red-500 text-xs flex items-center gap-1.5">
+              <div className="p-3 rounded-md bg-card-fill border border-red-500/30 text-red-600 dark:text-red-400 text-xs flex items-center gap-1.5">
                 <AlertCircle className="size-3.5 shrink-0" />
                 <span>{bidError}</span>
               </div>
@@ -713,8 +713,8 @@ function AuctionDetailInner({ params }: { params: Promise<{ id: string }> }) {
           <div
             className={`p-3 rounded-md text-xs mt-4 ${
               disputeMessage.type === 'success'
-                ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-500'
-                : 'bg-red-500/10 border border-red-500/30 text-red-500'
+                ? 'bg-card-fill border border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
+                : 'bg-card-fill border border-red-500/30 text-red-600 dark:text-red-400'
             }`}
           >
             {disputeMessage.text}

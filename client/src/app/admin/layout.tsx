@@ -27,35 +27,29 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (isLoading) {
     return (
-      <>
-        <div className="max-w-6xl mx-auto p-6 sm:p-12 space-y-4">
-          <div className="h-8 w-48 bg-neutral-200/40 dark:bg-neutral-800/40 rounded animate-pulse" />
-          <div className="card-chai h-96 bg-neutral-200/20 dark:bg-neutral-800/20 animate-pulse" />
-        </div>
-        {children}
-      </>
+      <div className="max-w-6xl mx-auto p-6 sm:p-12 space-y-4">
+        <div className="h-8 w-48 bg-neutral-200/40 dark:bg-neutral-800/40 rounded animate-pulse" />
+        <div className="card-chai h-96 bg-neutral-200/20 dark:bg-neutral-800/20 animate-pulse" />
+      </div>
     );
   }
 
   if (!isAuthorized) {
     return (
-      <>
-        <div className="max-w-md mx-auto my-16 p-8 text-center space-y-4 card-chai">
-          <ShieldAlert className="size-12 mx-auto text-red-500" />
-          <h1 className="text-xl font-medium text-foreground">Access denied</h1>
-          <p className="text-xs text-muted-foreground">
-            This area is restricted to system administrators only.
-          </p>
-          <div className="pt-2">
-            <Button asChild variant="soft" size="sm">
-              <Link href="/">
-                <ArrowLeft className="size-4 mr-1" /> Return home
-              </Link>
-            </Button>
-          </div>
+      <div className="max-w-md mx-auto my-16 p-8 text-center space-y-4 card-chai">
+        <ShieldAlert className="size-12 mx-auto text-red-500" />
+        <h1 className="text-xl font-medium text-foreground">Access denied</h1>
+        <p className="text-xs text-muted-foreground">
+          This area is restricted to system administrators only.
+        </p>
+        <div className="pt-2">
+          <Button asChild variant="soft" size="sm">
+            <Link href="/">
+              <ArrowLeft className="size-4 mr-1" /> Return home
+            </Link>
+          </Button>
         </div>
-        {children}
-      </>
+      </div>
     );
   }
 

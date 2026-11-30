@@ -175,7 +175,7 @@ export default function AdminOverviewPage() {
         <div className="card-chai p-5 space-y-2 relative overflow-hidden">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">30-day bid volume</span>
-            <span className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <span className="p-2 rounded-lg border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
               <TrendingUp className="size-4" />
             </span>
           </div>
@@ -207,7 +207,7 @@ export default function AdminOverviewPage() {
         <div className="card-chai p-5 space-y-2 relative overflow-hidden">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">Active users</span>
-            <span className="p-2 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+            <span className="p-2 rounded-lg border border-blue-500/30 text-blue-600 dark:text-blue-400">
               <Users className="size-4" />
             </span>
           </div>
@@ -223,7 +223,7 @@ export default function AdminOverviewPage() {
         <div className="card-chai p-5 space-y-2 relative overflow-hidden">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">Open disputes</span>
-            <span className={`p-2 rounded-lg ${(data?.disputes.open || 0) > 0 ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-muted text-muted-foreground'}`}>
+            <span className={`p-2 rounded-lg border ${(data?.disputes.open || 0) > 0 ? 'border-red-500/30 text-red-600 dark:text-red-400' : 'border-border text-muted-foreground'}`}>
               <AlertTriangle className="size-4" />
             </span>
           </div>
@@ -246,7 +246,7 @@ export default function AdminOverviewPage() {
             </h3>
             <Link
               href="/admin/auctions"
-              className="text-xs text-yellow-800 dark:text-orange-100 hover:underline flex items-center gap-1 font-medium"
+              className="text-xs text-foreground hover:text-brand hover:underline flex items-center gap-1 font-medium"
             >
               Manage all <ArrowRight className="size-3" />
             </Link>
@@ -310,7 +310,7 @@ export default function AdminOverviewPage() {
               className="flex items-center justify-between p-3 rounded-lg border border-card-edge hover:border-card-edge-hover bg-card-fill hover:bg-accent/50 transition-colors group"
             >
               <div className="flex items-center gap-3">
-                <Gavel className="size-4 text-yellow-800 dark:text-orange-100" />
+                <Gavel className="size-4 text-foreground" />
                 <div>
                   <p className="text-xs font-medium text-foreground">Auction moderation</p>
                   <p className="text-[10px] text-muted-foreground">Flag, terminate &amp; delete listings</p>

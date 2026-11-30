@@ -359,7 +359,7 @@ export default function AdminDisputesPage() {
                         <Link
                           href={`/auctions/${item.auctionId._id}`}
                           target="_blank"
-                          className="font-semibold text-foreground hover:text-yellow-800 dark:hover:text-orange-100 flex items-center gap-1 group truncate"
+                          className="font-semibold text-foreground hover:text-brand flex items-center gap-1 group truncate"
                         >
                           <span className="truncate">{item.auctionId.title}</span>
                           <ExternalLink className="size-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -390,7 +390,7 @@ export default function AdminDisputesPage() {
                   <div
                     className={`p-3.5 rounded-xl border space-y-1 text-xs ${
                       item.status === 'resolved'
-                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                        ? 'bg-card-fill border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
                         : 'bg-card-fill border-card-edge text-muted-foreground'
                     }`}
                   >
@@ -504,7 +504,7 @@ export default function AdminDisputesPage() {
                   onClick={() => setResolutionStatus('resolved')}
                   className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                     resolutionStatus === 'resolved'
-                      ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+                      ? 'border-emerald-500/50 bg-card-fill text-emerald-700 dark:text-emerald-400 font-semibold'
                       : 'border-border bg-card-fill text-muted-foreground'
                   }`}
                 >

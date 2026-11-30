@@ -402,7 +402,7 @@ export default function AdminAuctionsPage() {
                           <Link
                             href={`/auctions/${item._id}`}
                             target="_blank"
-                            className="font-semibold text-foreground hover:text-yellow-800 dark:hover:text-orange-100 flex items-center gap-1 group truncate"
+                            className="font-semibold text-foreground hover:text-brand flex items-center gap-1 group truncate"
                           >
                             <span className="truncate">{item.title}</span>
                             <ExternalLink className="size-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -471,7 +471,7 @@ export default function AdminAuctionsPage() {
                           }}
                           className={`text-[11px] h-7 px-2 ${
                             item.isFlagged
-                              ? 'text-yellow-800 dark:text-orange-100 border-brand/40'
+                              ? 'text-red-600 dark:text-red-400 border-red-500/40'
                               : 'text-muted-foreground hover:text-foreground'
                           }`}
                           aria-label={item.isFlagged ? `Review or unflag ${item.title}` : `Flag ${item.title}`}

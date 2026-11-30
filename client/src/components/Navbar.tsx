@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
@@ -24,6 +24,7 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const seenNotificationIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -65,7 +66,16 @@ export function Navbar() {
   useEffect(() => {
     if (!socket || !isAuthenticated) return;
 
-    const handleNewNotification = () => {
+    const handleNewNotification = (payload?: { _id?: string; id?: string }) => {
+      const id = payload?._id || payload?.id;
+      if (id) {
+        if (seenNotificationIdsRef.current.has(id)) return;
+        seenNotificationIdsRef.current.add(id);
+        if (seenNotificationIdsRef.current.size > 200) {
+          const first = seenNotificationIdsRef.current.values().next().value;
+          if (first) seenNotificationIdsRef.current.delete(first);
+        }
+      }
       setUnreadCount((prev) => prev + 1);
     };
 
@@ -137,7 +147,7 @@ export function Navbar() {
                 <Bell className="size-4.5" />
                 {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5 flex size-2">
-                    <span className="animate-ping absolute inline-flex size-full rounded-full bg-red-400 opacity-75" />
+                    <span className="motion-safe:animate-ping absolute inline-flex size-full rounded-full bg-red-400 opacity-75" />
                     <span className="relative inline-flex rounded-full size-2 bg-red-500" />
                   </span>
                 )}

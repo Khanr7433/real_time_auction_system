@@ -165,19 +165,19 @@ export default function NotificationsPage() {
       case 'outbid':
         return <AlertCircle className="size-5 text-red-500 shrink-0" />;
       case 'auction_won':
-        return <Trophy className="size-5 text-amber-400 shrink-0" />;
+        return <Trophy className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />;
       case 'auction_sold':
-        return <Tag className="size-5 text-emerald-400 shrink-0" />;
+        return <Tag className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />;
       case 'auction_unsold':
-        return <Clock className="size-5 text-neutral-400 shrink-0" />;
+        return <Clock className="size-5 text-muted-foreground shrink-0" />;
       case 'ending_soon':
       case 'auction_ending_soon':
-        return <Clock className="size-5 text-orange-400 shrink-0" />;
+        return <Clock className="size-5 text-red-500 shrink-0" />;
       case 'system_announcement':
       case 'system':
-        return <Megaphone className="size-5 text-blue-400 shrink-0" />;
+        return <Megaphone className="size-5 text-blue-600 dark:text-blue-400 shrink-0" />;
       default:
-        return <Bell className="size-5 text-neutral-300 shrink-0" />;
+        return <Bell className="size-5 text-muted-foreground shrink-0" />;
     }
   };
 
@@ -311,7 +311,15 @@ export default function NotificationsPage() {
             return (
               <div
                 key={itemKey}
+                role="button"
+                tabIndex={0}
                 onClick={() => !notif.isRead && handleMarkAsRead(notif)}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && !notif.isRead) {
+                    e.preventDefault();
+                    handleMarkAsRead(notif);
+                  }
+                }}
                 className={`card-chai group relative p-4 transition-all duration-200 cursor-pointer ${
                   notif.isRead
                     ? 'opacity-75 hover:opacity-100'
@@ -349,7 +357,7 @@ export default function NotificationsPage() {
                             e.stopPropagation();
                             if (!notif.isRead) handleMarkAsRead(notif);
                           }}
-                          className="inline-flex items-center gap-1 text-xs text-yellow-800 dark:text-orange-200 hover:underline font-medium"
+                          className="inline-flex items-center gap-1 text-xs text-foreground hover:text-brand hover:underline font-medium"
                         >
                           View auction <ArrowRight className="size-3" />
                         </Link>
@@ -377,6 +385,7 @@ export default function NotificationsPage() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between pt-4 border-t border-neutral-200 dark:border-neutral-800">
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -391,6 +400,7 @@ export default function NotificationsPage() {
           </span>
 
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
