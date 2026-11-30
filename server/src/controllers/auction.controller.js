@@ -12,9 +12,11 @@ import {
 
 const VALID_CONDITIONS = new Set(['new', 'like-new', 'good', 'fair', 'poor']);
 const VALID_STATUSES = new Set(['pending', 'live', 'completed', 'unsold', 'admin-terminated']);
+const MAX_STARTING_BID = 1_000_000_000;
 
 // POST /api/auctions - Create a new auction
-export async function createAuction(req, res) {
+export async function createAuction(req, res, next) {
+  let uploadedImages = [];
   try {
     const { title, category, description, condition, startingBid, endTime } = req.body || {};
 
@@ -38,9 +40,9 @@ export async function createAuction(req, res) {
     }
 
     const numStartingBid = Number(startingBid);
-    if (!Number.isFinite(numStartingBid) || numStartingBid < 1) {
+    if (!Number.isFinite(numStartingBid) || numStartingBid < 1 || numStartingBid > MAX_STARTING_BID) {
       cleanupUploadedFiles(req.files);
-      return res.status(400).json({ error: 'Starting bid must be at least 1' });
+      return res.status(400).json({ error: `Starting bid must be between 1 and ${MAX_STARTING_BID.toLocaleString()}` });
     }
 
     const endDateTime = new Date(endTime);
@@ -61,6 +63,7 @@ export async function createAuction(req, res) {
     const images = acceptedFiles.length > 0
       ? await Promise.all(acceptedFiles.map((f) => resolveUploadedMediaUrl(f, { folder: 'bidnow/auctions' })))
       : [];
+    uploadedImages = images;
 
     const auction = await Auction.create({
       sellerId: req.user.id,
@@ -82,13 +85,17 @@ export async function createAuction(req, res) {
     });
   } catch (error) {
     cleanupUploadedFiles(req.files);
-    const status = error?.name === 'ValidationError' ? 400 : 500;
-    return res.status(status).json({ error: error.message || 'Failed to create auction' });
+    await cleanupStoredImages(uploadedImages);
+    if (error?.name === 'ValidationError') {
+      return res.status(400).json({ error: error.message || 'Invalid auction data' });
+    }
+    return next ? next(error) : res.status(500).json({ error: 'Failed to create auction' });
   }
 }
 
 // PUT /api/auctions/:id - Update an auction (only if bidCount === 0 and user is seller)
-export async function updateAuction(req, res) {
+export async function updateAuction(req, res, next) {
+  let newlyUploadedUrls = [];
   try {
     const { id } = req.params;
     if (!isValidObjectId(id)) {
@@ -123,9 +130,9 @@ export async function updateAuction(req, res) {
 
     if (startingBid !== undefined) {
       const numStartingBid = Number(startingBid);
-      if (!Number.isFinite(numStartingBid) || numStartingBid < 1) {
+      if (!Number.isFinite(numStartingBid) || numStartingBid < 1 || numStartingBid > MAX_STARTING_BID) {
         cleanupUploadedFiles(req.files);
-        return res.status(400).json({ error: 'Starting bid must be at least 1' });
+        return res.status(400).json({ error: `Starting bid must be between 1 and ${MAX_STARTING_BID.toLocaleString()}` });
       }
       updates.startingBid = numStartingBid;
       updates.currentBid = numStartingBid;
@@ -183,6 +190,7 @@ export async function updateAuction(req, res) {
         const uploadedUrls = await Promise.all(
           acceptedFiles.map((f) => resolveUploadedMediaUrl(f, { folder: 'bidnow/auctions' }))
         );
+        newlyUploadedUrls = uploadedUrls;
         updates.images = [...existing, ...uploadedUrls];
       }
     }
@@ -195,6 +203,7 @@ export async function updateAuction(req, res) {
 
     if (!updated) {
       cleanupUploadedFiles(req.files);
+      await cleanupStoredImages(newlyUploadedUrls);
       return res.status(403).json({ error: 'Listing is locked and cannot be edited after bids have been placed' });
     }
 
@@ -204,8 +213,11 @@ export async function updateAuction(req, res) {
     });
   } catch (error) {
     cleanupUploadedFiles(req.files);
-    const status = error?.name === 'ValidationError' ? 400 : 500;
-    return res.status(status).json({ error: error.message || 'Failed to update auction' });
+    await cleanupStoredImages(newlyUploadedUrls);
+    if (error?.name === 'ValidationError') {
+      return res.status(400).json({ error: error.message || 'Invalid auction data' });
+    }
+    return next ? next(error) : res.status(500).json({ error: 'Failed to update auction' });
   }
 }
 
@@ -358,13 +370,21 @@ export async function getAuctionById(req, res) {
     }
 
     const remainingSeconds = Math.max(0, Math.ceil((new Date(auction.endTime).getTime() - Date.now()) / 1000));
+    const maskedHighestBidder =
+      auction.highestBidderId && typeof auction.highestBidderId === 'object'
+        ? {
+            _id: auction.highestBidderId._id,
+            displayName: maskDisplayName(auction.highestBidderId.displayName),
+          }
+        : auction.highestBidderId;
 
     return res.status(200).json({
       ...auction,
+      highestBidderId: maskedHighestBidder,
       timeRemainingSeconds: remainingSeconds,
     });
   } catch (error) {
-    return res.status(500).json({ error: error.message || 'Failed to fetch auction details' });
+    return res.status(500).json({ error: 'Failed to fetch auction details' });
   }
 }
 

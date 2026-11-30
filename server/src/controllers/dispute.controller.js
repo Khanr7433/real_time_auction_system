@@ -1,5 +1,6 @@
 import { Dispute } from '../models/Dispute.js';
 import { Auction } from '../models/Auction.js';
+import { Bid } from '../models/Bid.js';
 import { isValidObjectId } from '../utils/validation.js';
 
 // POST /api/disputes - File a dispute regarding an auction or user
@@ -33,6 +34,12 @@ export async function createDispute(req, res, next) {
       if (auction.sellerId.toString() === reporterId.toString()) {
         reportedUserId = auction.highestBidderId || null;
       } else {
+        const hasBid = await Bid.exists({ auctionId, bidderId: reporterId });
+        if (!hasBid) {
+          return res.status(403).json({
+            error: 'Only the seller or a bidder on this auction can file a dispute',
+          });
+        }
         reportedUserId = auction.sellerId;
       }
     }

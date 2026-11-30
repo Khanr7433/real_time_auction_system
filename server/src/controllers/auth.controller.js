@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { generateToken, invalidateToken } from '../utils/token.js';
 import emailService from '../services/email.service.js';
@@ -18,6 +19,24 @@ function generateOtpCode() {
 
 function hashSecret(value) {
   return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+async function incrementOtpAttempts(user) {
+  if (mongoose.connection?.readyState === 1 && user?._id) {
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, otpAttempts: { $lt: MAX_OTP_ATTEMPTS } },
+      { $inc: { otpAttempts: 1 } },
+      { new: true }
+    );
+    if (updated) {
+      user.otpAttempts = updated.otpAttempts;
+      return updated.otpAttempts;
+    }
+    return MAX_OTP_ATTEMPTS;
+  }
+  user.otpAttempts = (user.otpAttempts || 0) + 1;
+  await user.save();
+  return user.otpAttempts;
 }
 
 // POST /api/auth/register
@@ -123,8 +142,7 @@ const verifyEmail = async (req, res, next) => {
     }
 
     if (hashSecret(otp.trim()) !== user.emailVerificationOtpHash) {
-      user.otpAttempts = (user.otpAttempts || 0) + 1;
-      await user.save();
+      await incrementOtpAttempts(user);
       return res.status(400).json({ error: 'Verification code is invalid or has expired' });
     }
 
@@ -276,8 +294,7 @@ const verifyLoginOtp = async (req, res, next) => {
     }
 
     if (hashSecret(otp.trim()) !== user.loginOtpHash) {
-      user.otpAttempts = (user.otpAttempts || 0) + 1;
-      await user.save();
+      await incrementOtpAttempts(user);
       return res.status(401).json({ error: 'Login code is invalid or has expired' });
     }
 
@@ -401,10 +418,15 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({ error: 'Password reset token is invalid or has expired' });
     }
 
-    // Hash new password, clear reset fields, and revoke existing sessions
+    // Hash new password, clear reset & OTP fields, and revoke existing sessions
     user.passwordHash = await User.hashPassword(newPassword);
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
+    user.loginOtpHash = null;
+    user.loginOtpExpires = null;
+    user.emailVerificationOtpHash = null;
+    user.emailVerificationOtpExpires = null;
+    user.otpAttempts = 0;
     user.tokenVersion = (typeof user.tokenVersion === 'number' ? user.tokenVersion : 0) + 1;
     await user.save();
 

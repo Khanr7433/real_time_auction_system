@@ -4,6 +4,8 @@ import config from '../config/index.js';
 class EmailService {
   constructor() {
     this.customTransport = null;
+    this.cachedTransport = null;
+    this.cachedConfigKey = null;
   }
 
   /**
@@ -11,6 +13,8 @@ class EmailService {
    */
   setTransport(transport) {
     this.customTransport = transport;
+    this.cachedTransport = null;
+    this.cachedConfigKey = null;
   }
 
   createTransport() {
@@ -24,18 +28,18 @@ class EmailService {
       const secure = process.env.SMTP_SECURE === 'true' || port === 465;
       const smtpUser = process.env.SMTP_EMAIL || process.env.SMTP_USER;
       const smtpPass = process.env.SMTP_EMAIL_PASSWORD || process.env.SMTP_PASS || '';
+      const configKey = `${smtpHost}:${port}:${secure}:${smtpUser || ''}:${smtpPass}`;
 
-      return nodemailer.createTransport({
-        host: smtpHost,
-        port,
-        secure,
-        auth: smtpUser
-          ? {
-              user: smtpUser,
-              pass: smtpPass,
-            }
-          : undefined,
-      });
+      if (!this.cachedTransport || this.cachedConfigKey !== configKey) {
+        this.cachedTransport = nodemailer.createTransport({
+          host: smtpHost,
+          port,
+          secure,
+          auth: smtpUser ? { user: smtpUser, pass: smtpPass } : undefined,
+        });
+        this.cachedConfigKey = configKey;
+      }
+      return this.cachedTransport;
     }
 
     if (process.env.NODE_ENV === 'test') {

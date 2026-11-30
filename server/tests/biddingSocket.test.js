@@ -187,4 +187,75 @@ describe('Bidding Socket Handler & Live Socket.IO Flow', () => {
       userLastBidMap.clear();
     }
   });
+
+  test('place_bid accepts 19.99 without IEEE 754 precision false-rejection', async () => {
+    const origFindById = Auction.findById;
+    const origFindOneAndUpdate = Auction.findOneAndUpdate;
+    const origBidCreate = Bid.create;
+    const origUserFindById = User.findById;
+
+    const auctionId = '507f1f77bcf86cd799439055';
+    const bidderId = '507f1f77bcf86cd799439066';
+    userLastBidMap.delete(bidderId);
+
+    try {
+      const auctionDoc = {
+        _id: auctionId,
+        sellerId: '507f1f77bcf86cd799439077',
+        status: 'live',
+        endTime: new Date(Date.now() + 60_000),
+        currentBid: 10,
+        bidCount: 0,
+        highestBidderId: null,
+        version: 1,
+      };
+      Auction.findById = async () => auctionDoc;
+      Auction.findOneAndUpdate = async () => ({
+        ...auctionDoc,
+        currentBid: 19.99,
+        bidCount: 1,
+        highestBidderId: bidderId,
+        version: 2,
+      });
+      Bid.create = async (doc) => ({ _id: 'bid-1999', ...doc, createdAt: new Date() });
+      User.findById = () => ({
+        select() {
+          return this;
+        },
+        async lean() {
+          return { _id: bidderId, displayName: 'Alice', isSuspended: false };
+        },
+      });
+
+      const ioEmitted = [];
+      const io = {
+        to() {
+          return {
+            emit(event, payload) {
+              ioEmitted.push({ event, payload });
+            },
+          };
+        },
+      };
+      const socket = createMockSocket({ userId: bidderId, displayName: 'Alice' });
+      registerBiddingHandlers(io, socket);
+
+      await socket.trigger('place_bid', { auctionId, amount: 19.99 });
+
+      const decimalError = socket.emitted.find(
+        (e) => e.event === 'bid_rejected' && e.payload?.reason?.includes('2 decimal places')
+      );
+      assert.equal(decimalError, undefined);
+      assert.equal(
+        ioEmitted.some((e) => e.event === 'bid_updated' && e.payload?.currentBid === 19.99),
+        true
+      );
+    } finally {
+      Auction.findById = origFindById;
+      Auction.findOneAndUpdate = origFindOneAndUpdate;
+      Bid.create = origBidCreate;
+      User.findById = origUserFindById;
+      userLastBidMap.delete(bidderId);
+    }
+  });
 });

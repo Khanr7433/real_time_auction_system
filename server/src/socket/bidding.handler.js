@@ -115,7 +115,7 @@ export function registerBiddingHandlers(io, socket) {
         !Number.isFinite(numericAmount) ||
         numericAmount <= 0 ||
         numericAmount > MAX_BID_AMOUNT ||
-        Math.round(numericAmount * 100) !== numericAmount * 100
+        Math.abs(Math.round(numericAmount * 100) - numericAmount * 100) > 1e-6
       ) {
         return socket.emit('bid_rejected', {
           reason: 'Valid auctionId and finite bid amount (max 2 decimals) are required',

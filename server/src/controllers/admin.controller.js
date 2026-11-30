@@ -130,9 +130,12 @@ export async function getUsers(req, res) {
       filter.isSuspended = false;
     }
 
+const SAFE_USER_PROJECTION =
+  '-passwordHash -resetPasswordToken -resetPasswordExpires -emailVerificationOtpHash -emailVerificationOtpExpires -loginOtpHash -loginOtpExpires -otpAttempts';
+
     const [users, total] = await Promise.all([
       User.find(filter)
-        .select('-passwordHash -resetPasswordToken -resetPasswordExpires')
+        .select(SAFE_USER_PROJECTION)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -168,7 +171,7 @@ export async function suspendUser(req, res) {
       id,
       { $set: { isSuspended: true }, $inc: { tokenVersion: 1 } },
       { new: true }
-    ).select('-passwordHash -resetPasswordToken -resetPasswordExpires');
+    ).select(SAFE_USER_PROJECTION);
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
@@ -200,7 +203,7 @@ export async function reactivateUser(req, res) {
       id,
       { $set: { isSuspended: false } },
       { new: true }
-    ).select('-passwordHash -resetPasswordToken -resetPasswordExpires');
+    ).select(SAFE_USER_PROJECTION);
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
@@ -302,7 +305,7 @@ export async function deleteAdminAuction(req, res) {
     }
 
     await Bid.deleteMany({ auctionId: id });
-    cleanupStoredImages(deleted.images);
+    await cleanupStoredImages(deleted.images);
     auctionTimerService.warningSent.delete(id);
 
     if (deleted.sellerId) {

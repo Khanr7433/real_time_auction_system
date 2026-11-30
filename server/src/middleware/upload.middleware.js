@@ -17,8 +17,9 @@ const storage = multer.diskStorage({
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
+    const prefix = file.fieldname === 'avatar' ? 'avatar' : 'auction';
     const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
-    cb(null, `auction-${uniqueSuffix}${ext}`);
+    cb(null, `${prefix}-${uniqueSuffix}${ext}`);
   },
 });
 
@@ -60,7 +61,11 @@ export function handleUploadErrors(err, _req, res, next) {
       return res.status(400).json({ error: 'Image file too large. Maximum size is 5 MB per image.' });
     }
     if (err.code === 'LIMIT_FILE_COUNT') {
-      return res.status(400).json({ error: 'Too many files. Maximum is 5 images per auction.' });
+      const msg =
+        err.field === 'avatar'
+          ? 'Too many files. Only 1 profile picture is allowed.'
+          : 'Too many files. Maximum is 5 images per auction.';
+      return res.status(400).json({ error: msg });
     }
     return res.status(400).json({ error: err.message });
   }

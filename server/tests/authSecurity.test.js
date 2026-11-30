@@ -316,4 +316,45 @@ describe('Auth Security & Session Revocation', () => {
       emailService.setTransport(null);
     }
   });
+
+  test('resetPassword clears pending login and verification OTP state', async () => {
+    const originalFindOne = User.findOne;
+    const originalHashPassword = User.hashPassword;
+
+    const targetUser = {
+      _id: 'user-reset-otp-1',
+      passwordHash: 'old-hash',
+      tokenVersion: 1,
+      resetPasswordTokenHash: 'token-hash',
+      resetPasswordExpires: new Date(Date.now() + 60_000),
+      loginOtpHash: 'pending-login-otp',
+      loginOtpExpires: new Date(Date.now() + 60_000),
+      emailVerificationOtpHash: 'pending-verify-otp',
+      emailVerificationOtpExpires: new Date(Date.now() + 60_000),
+      otpAttempts: 4,
+      async save() {},
+    };
+
+    try {
+      User.findOne = async () => targetUser;
+      User.hashPassword = async () => 'new-hash';
+
+      const res = createMockRes();
+      await resetPassword(
+        { body: { token: 'valid-reset-token', newPassword: 'newpassword123' } },
+        res,
+        (e) => { throw e; }
+      );
+
+      assert.equal(res.statusCode, 200);
+      assert.equal(targetUser.loginOtpHash, null);
+      assert.equal(targetUser.loginOtpExpires, null);
+      assert.equal(targetUser.emailVerificationOtpHash, null);
+      assert.equal(targetUser.emailVerificationOtpExpires, null);
+      assert.equal(targetUser.otpAttempts, 0);
+    } finally {
+      User.findOne = originalFindOne;
+      User.hashPassword = originalHashPassword;
+    }
+  });
 });

@@ -8,6 +8,7 @@ import { updateProfile } from '../src/controllers/user.controller.js';
 import { createDispute } from '../src/controllers/dispute.controller.js';
 import {
   getAnalytics,
+  getUsers,
   getAdminAuctions,
   deleteAdminAuction,
   terminateAuction,
@@ -209,6 +210,70 @@ describe('User, Dispute & Admin Controller Hardening', () => {
       Auction.findById = origAuctionFind;
       Dispute.findOneAndUpdate = origDisputeUpdate;
       Dispute.findById = origDisputeFind;
+    }
+  });
+
+  test('getUsers excludes OTP hashes and attempts from projection', async () => {
+    const origFind = User.find;
+    const origCount = User.countDocuments;
+    let capturedSelect = '';
+
+    try {
+      User.find = () => ({
+        select(sel) {
+          capturedSelect = sel;
+          return this;
+        },
+        sort() { return this; },
+        skip() { return this; },
+        limit() { return this; },
+        async lean() { return [{ _id: 'u1', email: 'u@example.com' }]; },
+      });
+      User.countDocuments = async () => 1;
+
+      const res = createMockRes();
+      await getUsers({ query: {} }, res);
+
+      assert.equal(res.statusCode, 200);
+      assert.ok(capturedSelect.includes('-loginOtpHash'));
+      assert.ok(capturedSelect.includes('-emailVerificationOtpHash'));
+      assert.ok(capturedSelect.includes('-otpAttempts'));
+    } finally {
+      User.find = origFind;
+      User.countDocuments = origCount;
+    }
+  });
+
+  test('createDispute returns 403 when reporter is neither seller nor bidder', async () => {
+    const origAuctionFindById = Auction.findById;
+    const origBidExists = Bid.exists;
+
+    try {
+      Auction.findById = async () => ({
+        _id: '507f1f77bcf86cd799439011',
+        title: 'Test Auction',
+        sellerId: '507f1f77bcf86cd799439022',
+      });
+      Bid.exists = async () => null;
+
+      const res = createMockRes();
+      await createDispute(
+        {
+          user: { _id: '507f1f77bcf86cd799439099', id: '507f1f77bcf86cd799439099' },
+          body: {
+            auctionId: '507f1f77bcf86cd799439011',
+            reason: 'fraud',
+            description: 'Non-participant attempting to file dispute',
+          },
+        },
+        res,
+        (e) => { throw e; }
+      );
+
+      assert.equal(res.statusCode, 403);
+    } finally {
+      Auction.findById = origAuctionFindById;
+      Bid.exists = origBidExists;
     }
   });
 });

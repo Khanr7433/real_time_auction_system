@@ -1,7 +1,7 @@
 import User from '../models/User.js';
 import { Auction } from '../models/Auction.js';
 import { Bid } from '../models/Bid.js';
-import { cleanupUploadedFiles, isValidAvatarUrl } from '../utils/validation.js';
+import { cleanupStoredImages, cleanupUploadedFiles, isValidAvatarUrl } from '../utils/validation.js';
 import { resolveUploadedMediaUrl } from '../services/cloudinary.service.js';
 
 // GET /api/users/profile
@@ -27,9 +27,11 @@ const getProfile = async (req, res, next) => {
 
 // PUT /api/users/profile
 const updateProfile = async (req, res, next) => {
+  let uploadedAvatarUrl = null;
   try {
     const { displayName, contactInfo, avatar } = req.body || {};
     const userId = req.user._id;
+    const previousAvatar = req.user?.avatar || '';
 
     const updates = {};
     if (displayName !== undefined) {
@@ -47,7 +49,8 @@ const updateProfile = async (req, res, next) => {
       updates.contactInfo = contactInfo.trim();
     }
     if (req.file) {
-      updates.avatar = await resolveUploadedMediaUrl(req.file, { folder: 'bidnow/avatars' });
+      uploadedAvatarUrl = await resolveUploadedMediaUrl(req.file, { folder: 'bidnow/avatars' });
+      updates.avatar = uploadedAvatarUrl;
     } else if (avatar !== undefined) {
       if (!isValidAvatarUrl(avatar)) {
         return res.status(400).json({ error: 'Avatar must be a valid http(s) URL or /uploads/ path' });
@@ -60,6 +63,14 @@ const updateProfile = async (req, res, next) => {
       { $set: updates },
       { new: true, runValidators: true }
     );
+
+    if (
+      updates.avatar !== undefined &&
+      previousAvatar &&
+      previousAvatar !== updates.avatar
+    ) {
+      await cleanupStoredImages([previousAvatar]);
+    }
 
     return res.status(200).json({
       message: 'Profile updated successfully',
@@ -77,6 +88,7 @@ const updateProfile = async (req, res, next) => {
     });
   } catch (err) {
     if (req.file) cleanupUploadedFiles([req.file]);
+    if (uploadedAvatarUrl) await cleanupStoredImages([uploadedAvatarUrl]);
     next(err);
   }
 };

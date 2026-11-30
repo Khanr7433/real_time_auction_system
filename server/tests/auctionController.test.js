@@ -10,6 +10,7 @@ import {
   updateAuction,
   deleteAuction,
   getAuctions,
+  getAuctionById,
   getAuctionBids,
 } from '../src/controllers/auction.controller.js';
 
@@ -163,5 +164,50 @@ describe('Auction Controller Hardening', () => {
     const res = createMockRes();
     await deleteAuction({ params: { id: 'invalid' }, user: { id: '1', role: 'user' } }, res);
     assert.equal(res.statusCode, 400);
+  });
+
+  test('createAuction rejects startingBid exceeding MAX_STARTING_BID with 400', async () => {
+    const res = createMockRes();
+    await createAuction(
+      {
+        user: { id: '507f1f77bcf86cd799439011' },
+        body: {
+          title: 'Overpriced Item',
+          description: 'Too expensive',
+          category: 'Other',
+          startingBid: 2_000_000_000,
+          endTime: new Date(Date.now() + 60_000).toISOString(),
+        },
+        files: [],
+      },
+      res,
+      (e) => { throw e; }
+    );
+    assert.equal(res.statusCode, 400);
+  });
+
+  test('getAuctionById masks highestBidderId displayName', async () => {
+    const origFindById = Auction.findById;
+    try {
+      const fakeAuction = {
+        _id: '507f1f77bcf86cd799439011',
+        title: 'Vintage Watch',
+        endTime: new Date(Date.now() + 60_000),
+        sellerId: { _id: 'seller-1', displayName: 'Seller Name' },
+        highestBidderId: { _id: 'bidder-1', displayName: 'Alice Johnson' },
+      };
+      Auction.findById = () => ({
+        populate() { return this; },
+        async lean() { return fakeAuction; },
+      });
+
+      const res = createMockRes();
+      await getAuctionById({ params: { id: '507f1f77bcf86cd799439011' } }, res);
+
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.highestBidderId.displayName, 'A***n');
+    } finally {
+      Auction.findById = origFindById;
+    }
   });
 });

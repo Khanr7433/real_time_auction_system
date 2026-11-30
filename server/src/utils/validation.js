@@ -115,8 +115,15 @@ export async function cleanupStoredImages(images) {
       } catch {
         // Ignore cleanup failure
       }
-    } else if (imgUrl.includes('res.cloudinary.com')) {
-      remoteDeletions.push(deleteFromCloudinary(imgUrl).catch(() => {}));
+    } else {
+      try {
+        const parsed = new URL(imgUrl);
+        if (parsed.hostname === 'res.cloudinary.com') {
+          remoteDeletions.push(deleteFromCloudinary(imgUrl).catch(() => {}));
+        }
+      } catch {
+        // Ignore non-URL strings
+      }
     }
   }
   if (remoteDeletions.length > 0) {

@@ -2,7 +2,7 @@ import { Notification } from '../models/Notification.js';
 import { isValidObjectId } from '../utils/validation.js';
 
 // GET /api/notifications - Get paginated notifications for current user
-export async function getNotifications(req, res) {
+export async function getNotifications(req, res, next) {
   try {
     const userId = req.user._id;
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -33,12 +33,12 @@ export async function getNotifications(req, res) {
       hasMore: page * limit < total,
     });
   } catch (error) {
-    return res.status(500).json({ error: error.message || 'Failed to fetch notifications' });
+    return next(error);
   }
 }
 
 // PATCH /api/notifications/:id/read - Mark a notification as read
-export async function markAsRead(req, res) {
+export async function markAsRead(req, res, next) {
   try {
     const { id } = req.params;
     if (!isValidObjectId(id)) {
@@ -64,12 +64,12 @@ export async function markAsRead(req, res) {
       unreadCount,
     });
   } catch (error) {
-    return res.status(500).json({ error: error.message || 'Failed to mark notification as read' });
+    return next(error);
   }
 }
 
 // PATCH /api/notifications/read-all - Mark all notifications as read for current user
-export async function markAllAsRead(req, res) {
+export async function markAllAsRead(req, res, next) {
   try {
     const userId = req.user._id;
 
@@ -80,7 +80,7 @@ export async function markAllAsRead(req, res) {
       unreadCount: 0,
     });
   } catch (error) {
-    return res.status(500).json({ error: error.message || 'Failed to mark all notifications as read' });
+    return next(error);
   }
 }
 
