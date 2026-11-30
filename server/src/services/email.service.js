@@ -18,18 +18,21 @@ class EmailService {
       return this.customTransport;
     }
 
-    if (process.env.SMTP_HOST) {
+    const smtpHost = process.env.SMTP_HOST || (process.env.SMTP_EMAIL ? 'smtp.gmail.com' : '');
+    if (smtpHost) {
       const port = Number(process.env.SMTP_PORT) || 587;
       const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+      const smtpUser = process.env.SMTP_EMAIL || process.env.SMTP_USER;
+      const smtpPass = process.env.SMTP_EMAIL_PASSWORD || process.env.SMTP_PASS || '';
 
       return nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
+        host: smtpHost,
         port,
         secure,
-        auth: process.env.SMTP_USER
+        auth: smtpUser
           ? {
-              user: process.env.SMTP_USER,
-              pass: process.env.SMTP_PASS || '',
+              user: smtpUser,
+              pass: smtpPass,
             }
           : undefined,
       });
@@ -42,6 +45,27 @@ class EmailService {
     return null;
   }
 
+  async _sendMail({ to, subject, text, html }) {
+    const fallbackUser = process.env.SMTP_EMAIL || process.env.SMTP_USER;
+    const from = process.env.EMAIL_FROM || (fallbackUser ? `BidNow <${fallbackUser}>` : 'BidNow <no-reply@bidnow.local>');
+
+    const transport = this.createTransport();
+    if (!transport) {
+      console.warn('[EmailService] SMTP is not configured; email was not dispatched.');
+      return { delivered: false, reason: 'smtp_not_configured' };
+    }
+
+    const info = await transport.sendMail({
+      from,
+      to,
+      subject,
+      text,
+      html,
+    });
+
+    return { delivered: true, messageId: info?.messageId || null };
+  }
+
   /**
    * Sends a password reset email containing a 1-hour reset link.
    */
@@ -52,16 +76,8 @@ class EmailService {
 
     const baseUrl = (config.clientUrl || 'http://localhost:3000').replace(/\/+$/, '');
     const resetUrl = `${baseUrl}/forgot-password?token=${encodeURIComponent(resetToken)}`;
-    const from = process.env.EMAIL_FROM || 'BidNow <no-reply@bidnow.local>';
 
-    const transport = this.createTransport();
-    if (!transport) {
-      console.warn('[EmailService] SMTP_HOST is not configured; password reset email was not dispatched.');
-      return { delivered: false, reason: 'smtp_not_configured' };
-    }
-
-    const info = await transport.sendMail({
-      from,
+    return this._sendMail({
       to,
       subject: 'Reset your BidNow password',
       text: [
@@ -78,8 +94,56 @@ class EmailService {
         <p>If you did not request a password reset, you can safely ignore this email.</p>
       `,
     });
+  }
 
-    return { delivered: true, messageId: info?.messageId || null };
+  /**
+   * Sends a 6-digit email verification OTP for newly registered accounts.
+   */
+  async sendVerificationOtpEmail({ to, otp }) {
+    if (!to || !otp) {
+      throw new Error('Recipient email and otp are required');
+    }
+
+    return this._sendMail({
+      to,
+      subject: 'Verify your BidNow email address',
+      text: [
+        'Welcome to BidNow!',
+        `Your email verification code is: ${otp}`,
+        'This code expires in 10 minutes. If you did not create an account, you can ignore this email.',
+      ].join('\n\n'),
+      html: `
+        <p>Welcome to BidNow!</p>
+        <p>Your email verification code is:</p>
+        <p style="font-size:24px;font-weight:bold;letter-spacing:4px;">${otp}</p>
+        <p>This code expires in 10 minutes. If you did not create an account, you can safely ignore this email.</p>
+      `,
+    });
+  }
+
+  /**
+   * Sends a 6-digit login OTP for two-step sign in.
+   */
+  async sendLoginOtpEmail({ to, otp }) {
+    if (!to || !otp) {
+      throw new Error('Recipient email and otp are required');
+    }
+
+    return this._sendMail({
+      to,
+      subject: 'Your BidNow sign-in code',
+      text: [
+        'We received a sign-in request for your BidNow account.',
+        `Your one-time login code is: ${otp}`,
+        'This code expires in 10 minutes. If you did not try to sign in, please reset your password.',
+      ].join('\n\n'),
+      html: `
+        <p>We received a sign-in request for your BidNow account.</p>
+        <p>Your one-time login code is:</p>
+        <p style="font-size:24px;font-weight:bold;letter-spacing:4px;">${otp}</p>
+        <p>This code expires in 10 minutes. If you did not try to sign in, please reset your password.</p>
+      `,
+    });
   }
 }
 
