@@ -265,10 +265,10 @@ export default function ProfilePage() {
                   </label>
                   <Input
                     id="profile-avatar"
-                    type="url"
+                    type="text"
                     value={avatar}
                     onChange={(e) => setAvatar(e.target.value)}
-                    placeholder="https://example.com/avatar.jpg"
+                    placeholder="https://example.com/avatar.jpg or /uploads/..."
                     disabled={Boolean(avatarFile)}
                   />
                 </div>
