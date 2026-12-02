@@ -209,12 +209,29 @@ export default function AdminAuctionsPage() {
     setModalError(null);
     setNotification(null);
     try {
-      const res = await api.delete<{ message: string }>(
+      const res = await api.delete<{
+        message: string;
+        removalComplete?: boolean;
+        stage?: string;
+        pendingImages?: string[];
+      }>(
         `/admin/auctions/${deleteDialogAuction._id}`,
         {
           body: JSON.stringify({ reason: deleteReason.trim() || 'Violation of platform guidelines' }),
         }
       );
+
+      if (res.removalComplete === false) {
+        // The removal was recorded but cleanup is unfinished. Keep the dialog open
+        // so the same request can be retried without resubmitting a new operation.
+        setModalError(
+          `${res.message || 'Cleanup is incomplete.'}${
+            res.stage ? ` (stage: ${res.stage})` : ''
+          }`
+        );
+        return;
+      }
+
       setNotification({
         type: 'success',
         message: res.message || 'Auction deleted successfully and seller notified',
@@ -710,12 +727,14 @@ export default function AdminAuctionsPage() {
         >
           {modalError && (
             <div className="mt-3">
-              <Alert tone="danger">{modalError}</Alert>
+              <Alert tone="danger">
+                {modalError}
+              </Alert>
             </div>
           )}
 
           <p className="mt-3 text-xs text-red-600 dark:text-red-400 leading-relaxed">
-            Warning: This permanently removes the listing from the database and notifies the seller. This action cannot be undone.
+            Warning: This permanently removes the listing from the database and notifies the seller. Cleanup stops the listing from accepting bids immediately, and any unfinished step can be retried.
           </p>
 
           <div className="mt-3">
@@ -755,7 +774,11 @@ export default function AdminAuctionsPage() {
               disabled={actionId === deleteDialogAuction._id}
               className="text-xs"
             >
-              {actionId === deleteDialogAuction._id ? 'Deleting...' : 'Delete listing'}
+              {actionId === deleteDialogAuction._id
+                ? 'Deleting...'
+                : modalError
+                  ? 'Retry removal'
+                  : 'Delete listing'}
             </Button>
           </DialogActions>
         </Dialog>
