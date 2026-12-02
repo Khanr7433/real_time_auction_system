@@ -40,6 +40,11 @@ const notificationSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    // Stable key for notifications produced by retryable operations.
+    notificationKey: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: true },
@@ -48,6 +53,11 @@ const notificationSchema = new mongoose.Schema(
 
 // Compound index per design.md D3 for fast user query with read filtering and chronological sort
 notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
+// Sparse unique index makes retried operations idempotent without blocking ordinary notifications.
+notificationSchema.index(
+  { notificationKey: 1 },
+  { unique: true, partialFilterExpression: { notificationKey: { $type: 'string' } } }
+);
 
 export const Notification = mongoose.model('Notification', notificationSchema);
 export default Notification;
