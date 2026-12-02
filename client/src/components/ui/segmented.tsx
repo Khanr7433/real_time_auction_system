@@ -11,8 +11,8 @@ type Option<T extends string> = {
 
 /**
  * The grid/list switch from chaicode.com's udemy toolbar, also used for
- * difficulty and subject filters. The active segment is the one place a
- * warm brown fill is allowed: orange-100 on light, orange-900/40 on dark.
+ * difficulty and subject filters. Only the active dark-mode segment carries a
+ * warm fill; light mode uses the highlight accent as text on a neutral surface.
  */
 function Segmented<T extends string>({
   options,
@@ -48,8 +48,8 @@ function Segmented<T extends string>({
           className={cn(
             "inline-flex h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center gap-2 px-3.5 text-[13px] whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset [&_svg:not([class*='size-'])]:size-4",
             value === o.value
-              ? 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-100'
-              : 'text-gray-600 hover:bg-orange-50 hover:text-orange-900 dark:text-gray-400 dark:hover:bg-orange-900/20 dark:hover:text-orange-100',
+              ? 'bg-neutral-100 text-yellow-800 dark:bg-orange-900/40 dark:text-orange-100'
+              : 'text-gray-600 hover:bg-neutral-100 hover:text-foreground dark:text-gray-400 dark:hover:bg-neutral-900 dark:hover:text-neutral-200',
           )}
         >
           {o.label}
