@@ -9,6 +9,8 @@ import { createDispute } from '../src/controllers/dispute.controller.js';
 import {
   getAnalytics,
   getUsers,
+  suspendUser,
+  reactivateUser,
   getAdminAuctions,
   deleteAdminAuction,
   terminateAuction,
@@ -241,6 +243,145 @@ describe('User, Dispute & Admin Controller Hardening', () => {
     } finally {
       User.find = origFind;
       User.countDocuments = origCount;
+    }
+  });
+
+  test('suspendUser persists suspension, bumps tokenVersion, and disconnects active sockets', async () => {
+    const origFindByIdAndUpdate = User.findByIdAndUpdate;
+    let capturedUpdate = null;
+    let capturedOptions = null;
+    let capturedSelect = '';
+    let disconnectedRoom = null;
+
+    try {
+      User.findByIdAndUpdate = (id, update, options) => {
+        capturedUpdate = update;
+        capturedOptions = options;
+        return {
+          select(sel) {
+            capturedSelect = sel;
+            return this;
+          },
+          then(resolve) {
+            return Promise.resolve({
+              _id: id,
+              email: 'target@example.com',
+              isSuspended: true,
+              tokenVersion: 4,
+            }).then(resolve);
+          },
+        };
+      };
+
+      const res = createMockRes();
+      await suspendUser(
+        {
+          params: { id: '507f1f77bcf86cd799439011' },
+          user: { _id: '507f1f77bcf86cd799439000' },
+          app: {
+            get(key) {
+              if (key !== 'io') return null;
+              return {
+                in(room) {
+                  disconnectedRoom = room;
+                  return { disconnectSockets() {} };
+                },
+              };
+            },
+          },
+        },
+        res
+      );
+
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual(capturedUpdate, { $set: { isSuspended: true }, $inc: { tokenVersion: 1 } });
+      assert.deepEqual(capturedOptions, { new: true });
+      assert.equal(disconnectedRoom, 'user:507f1f77bcf86cd799439011');
+      assert.ok(capturedSelect.includes('-passwordHash'));
+      assert.ok(capturedSelect.includes('-loginOtpHash'));
+      assert.equal(res.body.user.passwordHash, undefined);
+      assert.equal(res.body.user.isSuspended, true);
+    } finally {
+      User.findByIdAndUpdate = origFindByIdAndUpdate;
+    }
+  });
+
+  test('suspendUser refuses to suspend the requesting admin and rejects unknown users', async () => {
+    const origFindByIdAndUpdate = User.findByIdAndUpdate;
+    let lookupCount = 0;
+
+    try {
+      User.findByIdAndUpdate = () => {
+        lookupCount += 1;
+        return {
+          select() { return this; },
+          then(resolve) { return Promise.resolve(null).then(resolve); },
+        };
+      };
+
+      const selfRes = createMockRes();
+      await suspendUser(
+        {
+          params: { id: '507f1f77bcf86cd799439011' },
+          user: { _id: '507f1f77bcf86cd799439011' },
+        },
+        selfRes
+      );
+      assert.equal(selfRes.statusCode, 400);
+      assert.equal(lookupCount, 0);
+
+      const missingRes = createMockRes();
+      await suspendUser(
+        {
+          params: { id: '507f1f77bcf86cd799439012' },
+          user: { _id: '507f1f77bcf86cd799439000' },
+        },
+        missingRes
+      );
+      assert.equal(missingRes.statusCode, 404);
+      assert.equal(lookupCount, 1);
+    } finally {
+      User.findByIdAndUpdate = origFindByIdAndUpdate;
+    }
+  });
+
+  test('reactivateUser clears suspension and returns the safe user profile', async () => {
+    const origFindByIdAndUpdate = User.findByIdAndUpdate;
+    let capturedUpdate = null;
+    let capturedSelect = '';
+
+    try {
+      User.findByIdAndUpdate = (id, update) => {
+        capturedUpdate = update;
+        return {
+          select(sel) {
+            capturedSelect = sel;
+            return this;
+          },
+          then(resolve) {
+            return Promise.resolve({
+              _id: id,
+              email: 'target@example.com',
+              isSuspended: false,
+            }).then(resolve);
+          },
+        };
+      };
+
+      const res = createMockRes();
+      await reactivateUser(
+        { params: { id: '507f1f77bcf86cd799439013' } },
+        res
+      );
+
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual(capturedUpdate, { $set: { isSuspended: false } });
+      assert.ok(capturedSelect.includes('-passwordHash'));
+      assert.ok(capturedSelect.includes('-otpAttempts'));
+      assert.equal(res.body.user.isSuspended, false);
+      assert.equal(res.body.user.passwordHash, undefined);
+    } finally {
+      User.findByIdAndUpdate = origFindByIdAndUpdate;
     }
   });
 
