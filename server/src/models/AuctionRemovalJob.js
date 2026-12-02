@@ -1,75 +1,55 @@
 import mongoose from 'mongoose';
 
-const REMOVAL_STAGES = [
-  'started',
-  'auction-closed',
-  'bids-removed',
-  'auction-removed',
-  'media-pending',
-  'completed',
-];
-
 const auctionRemovalJobSchema = new mongoose.Schema(
   {
     auctionId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: [true, 'Auction reference is required'],
+      required: true,
       unique: true,
+      index: true,
     },
     reason: {
       type: String,
-      default: '',
-      trim: true,
-    },
-    // Snapshot taken before destructive work so retries keep the original details.
-    auctionTitle: {
-      type: String,
-      default: '',
-      trim: true,
+      required: true,
     },
     sellerId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      default: null,
+      required: true,
     },
-    finalBid: {
-      type: Number,
-      default: 0,
+    sellerSnapshot: {
+      displayName: String,
+      email: String,
+      avatar: String,
     },
-    images: {
-      type: [String],
-      default: [],
+    listingSnapshot: {
+      title: String,
+      description: String,
+      images: [String],
+      currentBid: Number,
+      status: String,
+      endTime: Date,
     },
-    pendingImages: {
-      type: [String],
-      default: [],
-    },
-    stage: {
+    imageUrls: [{
       type: String,
-      enum: REMOVAL_STAGES,
-      default: 'started',
-      index: true,
-    },
-    notificationKey: {
+    }],
+    notificationKeys: [{
       type: String,
-      default: null,
-    },
-    notificationSent: {
-      type: Boolean,
-      default: false,
-    },
-    lastError: {
-      type: String,
-      default: '',
-    },
-    completedAt: {
-      type: Date,
-      default: null,
-    },
-    // Completed jobs expire eventually; retries only matter while they exist.
-    purgeAt: {
-      type: Date,
-      default: null,
+      unique: true,
+      sparse: true,
+    }],
+    progress: {
+      stage: {
+        type: String,
+        enum: ['initialized', 'bids_deleted', 'auction_deleted', 'media_cleanup', 'notifications_completed', 'completed', 'failed'],
+        default: 'initialized',
+      },
+      errors: [{
+        stage: String,
+        message: String,
+        timestamp: { type: Date, default: Date.now },
+      }],
+      pendingMedia: [String],
+      completedAt: Date,
     },
   },
   {
@@ -77,8 +57,5 @@ const auctionRemovalJobSchema = new mongoose.Schema(
   }
 );
 
-auctionRemovalJobSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });
-
-export const REMOVAL_JOB_STAGES = REMOVAL_STAGES;
 export const AuctionRemovalJob = mongoose.model('AuctionRemovalJob', auctionRemovalJobSchema);
 export default AuctionRemovalJob;

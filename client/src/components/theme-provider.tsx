@@ -37,15 +37,17 @@ export function ThemeProvider({
   defaultTheme?: Theme
   storageKey?: string
 }) {
-  // The pre-paint script is the first-paint source of truth. Reading the stored
-  // value during the first render (client only) keeps hydration from applying
-  // the default theme over an already-correct `light` class.
-  const [theme, setThemeState] = useState<Theme>(() => readStored(storageKey, defaultTheme))
-
-  // Keep state in sync when another tab or the storage key changes.
-  useEffect(() => {
-    setThemeState(readStored(storageKey, defaultTheme))
-  }, [storageKey, defaultTheme])
+  // Read stored theme synchronously during initial render to prevent flash
+  // ThemeScript has already set the class before paint, so we read the same source
+  const [theme, setThemeState] = useState<Theme>(() => {
+    if (typeof window === 'undefined') return defaultTheme
+    try {
+      const v = localStorage.getItem(storageKey)
+      return v === 'light' || v === 'dark' ? v : defaultTheme
+    } catch {
+      return defaultTheme
+    }
+  })
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')

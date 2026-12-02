@@ -351,18 +351,21 @@ const resendLoginOtp = async (req, res, next) => {
 const logout = async (req, res, next) => {
   try {
     const token = req.token || (req.headers.authorization && req.headers.authorization.split(' ')[1]);
-    if (!token) {
-      return res.status(400).json({ error: 'Authentication token is required to log out' });
+    if (token) {
+      try {
+        await revokeToken(token);
+      } catch (err) {
+        // If revocation persistence fails, clear local credentials but warn user
+        return res.status(500).json({
+          message: 'Local session cleared, but server-side revocation could not be confirmed. Please try again.',
+          warning: 'server_revocation_failed',
+        });
+      }
     }
-
-    // Persist revocation before reporting success so other instances reject the token.
-    await revokeToken(token);
 
     return res.status(200).json({ message: 'Logout successful. Session invalidated.' });
   } catch (err) {
-    return res.status(503).json({
-      error: 'Logout could not be confirmed because session revocation failed. Please try again.',
-    });
+    next(err);
   }
 };
 

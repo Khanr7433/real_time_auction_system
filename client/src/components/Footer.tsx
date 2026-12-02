@@ -4,7 +4,7 @@ import { Gavel } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="relative w-full bg-background/60 backdrop-blur-sm transition-colors mt-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-brand/10 before:to-transparent before:[mask-image:linear-gradient(to_right,transparent,black_20%,black_80%,transparent)]">
+    <footer className="relative w-full bg-background/60 backdrop-blur-sm transition-colors mt-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:from-transparent before:via-brand/10 before:to-transparent before:bg-gradient-to-r">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
           {/* Brand & Vision */}
@@ -18,7 +18,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Real-time auctions with room-based bid updates, server-synchronized countdowns, and anti-sniping protection.
+              Real-time auctions with sub-second synchronization, anti-sniping protection, and optimistic concurrency safety.
             </p>
           </div>
 
@@ -63,35 +63,19 @@ export function Footer() {
                 <span>MongoDB OCC bid locking</span>
               </li>
               <li className="flex items-center gap-1.5">
-                <span>Next.js App Router</span>
+                <span>Next.js 16 App Router</span>
               </li>
             </ul>
           </div>
 
-          {/* Where to start */}
+          {/* Trust & Standards */}
           <div className="space-y-3">
-            <h4 className="font-display text-xs font-semibold text-foreground">Get started</h4>
+            <h4 className="font-display text-xs font-semibold text-foreground">Trust & standards</h4>
             <ul className="space-y-2 text-xs text-muted-foreground">
-              <li>
-                <Link href="/auctions" className="hover:text-foreground transition-colors">
-                  Browse live listings
-                </Link>
-              </li>
-              <li>
-                <Link href="/dashboard/create" className="hover:text-foreground transition-colors">
-                  List an item
-                </Link>
-              </li>
-              <li>
-                <Link href="/register" className="hover:text-foreground transition-colors">
-                  Create an account
-                </Link>
-              </li>
-              <li>
-                <Link href="/forgot-password" className="hover:text-foreground transition-colors">
-                  Reset a password
-                </Link>
-              </li>
+              <li>Open-source auction protocol</li>
+              <li>No tracking beyond session auth</li>
+              <li>Verifiable bid history</li>
+              <li>Self-hosted MongoDB & Node.js</li>
             </ul>
           </div>
         </div>

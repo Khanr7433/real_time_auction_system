@@ -79,24 +79,12 @@ export function registerBiddingHandlers(io, socket) {
         });
       }
 
-      if (socket.handshakeToken) {
-        let revoked = false;
-        try {
-          revoked = await isTokenRevoked(socket.handshakeToken);
-        } catch {
-          // Fail closed: never accept privileged actions with an unverifiable session.
-          return socket.emit('bid_rejected', {
-            reason: 'Session validation is temporarily unavailable. Please retry.',
-          });
-        }
-
-        if (revoked) {
-          socket.emit('bid_rejected', {
-            reason: 'Session has been invalidated. Please sign in again.',
-          });
-          setTimeout(() => socket.disconnect(true), 25);
-          return;
-        }
+      if (socket.handshakeToken && await isTokenRevoked(socket.handshakeToken)) {
+        socket.emit('bid_rejected', {
+          reason: 'Session has been invalidated. Please sign in again.',
+        });
+        setTimeout(() => socket.disconnect(true), 25);
+        return;
       }
 
       // Re-verify live suspension & tokenVersion state on active sockets

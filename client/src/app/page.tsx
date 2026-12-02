@@ -19,19 +19,20 @@ export default function Home() {
       <section className="max-w-4xl w-full text-center pt-16 pb-12 sm:pt-24 sm:pb-20 space-y-6">
         {/* Animated Badge */}
         <AnimatedBadge>
+          <span className="size-2 rounded-full bg-emerald-500" />
           Live real-time auction platform
         </AnimatedBadge>
 
         {/* Headline */}
         <h1 className="text-[42px] md:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.08] text-foreground">
-          Real-time auctions with <span className="highlight">instant bid updates</span>
+          Real-time auctions with <span className="highlight">sub-second precision</span>
         </h1>
 
         {/* Lead */}
         <p className="mx-auto max-w-2xl text-base md:text-xl text-neutral-600 dark:text-neutral-400">
           BidNow eliminates the traditional refresh button, delivering{' '}
-          <span className="highlight">an instant live bidding experience</span> with synchronized server timers,
-          anti-sniping protection, and real-time outbid notifications.
+          <span className="highlight">an instant live bidding experience</span> with synchronized server timers
+          and anti-sniping protection.
         </p>
 
         {/* Action Buttons */}
@@ -52,7 +53,7 @@ export default function Home() {
             How the auction <span className="highlight">lifecycle operates</span>
           </h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            From catalog discovery to the closing bid, every step runs through synchronized server events.
+            From initial catalog discovery to final settlement, every step executes through synchronized server events.
           </p>
         </div>
 
@@ -63,7 +64,7 @@ export default function Home() {
             </div>
             <h3 className="font-display font-semibold text-sm text-foreground">1. Register and verify</h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-              Create an account in seconds to unlock live bidding, instant outbid alerts, and seller tools.
+              Create an account in seconds to unlock live bidding and instant outbid alerts.
             </p>
           </div>
 
@@ -91,9 +92,9 @@ export default function Home() {
             <div className="size-10 rounded-lg bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center text-foreground">
               <Trophy className="size-5" />
             </div>
-            <h3 className="font-display font-semibold text-sm text-foreground">4. Close with a result</h3>
+            <h3 className="font-display font-semibold text-sm text-foreground">4. Auction concludes</h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-              When the timer expires the auction closes with a winner or an unsold result, and the outcome is recorded.
+              The auction ends with a winning bidder or unsold result. All bids are recorded immutably with automated alerts.
             </p>
           </div>
         </div>
@@ -106,7 +107,7 @@ export default function Home() {
             Engineered with <span className="highlight">resilient architecture</span>
           </h2>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Built to keep bids consistent under concurrent requests and to deliver outbid notifications as they happen.
+            Constructed to guarantee race condition immunity and reliable outbid notifications during peak traffic.
           </p>
         </div>
 
@@ -115,9 +116,9 @@ export default function Home() {
             <div className="size-10 rounded-lg bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center text-foreground">
               <Zap className="size-5" />
             </div>
-            <h3 className="font-display font-semibold text-sm text-foreground">Room-based sync</h3>
+            <h3 className="font-display font-semibold text-sm text-foreground">WebSocket room sync</h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-              WebSocket rooms broadcast each accepted bid and the current bid count to everyone watching that listing.
+              WebSocket rooms broadcast bid increments and participant counts in real time.
             </p>
           </div>
 
@@ -137,7 +138,7 @@ export default function Home() {
             </div>
             <h3 className="font-display font-semibold text-sm text-foreground">Atomic OCC safety</h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-              Database document version checks prevent collision conflicts during simultaneous high-velocity bidding bursts.
+              Database document version checks prevent collision conflicts during simultaneous bidding.
             </p>
           </div>
 
@@ -145,9 +146,9 @@ export default function Home() {
             <div className="size-10 rounded-lg bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center text-foreground">
               <FileText className="size-5" />
             </div>
-            <h3 className="font-display font-semibold text-sm text-foreground">Audit ledger feed</h3>
+            <h3 className="font-display font-semibold text-sm text-foreground">Audit ledger</h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-              Every bid is appended to a chronological audit feed, ensuring verifiable transaction provenance and transparency.
+              Every bid is appended to a chronological audit feed, ensuring verifiable transaction provenance.
             </p>
           </div>
         </div>
@@ -160,7 +161,7 @@ export default function Home() {
             Experience <span className="highlight">frictionless live bidding</span>
           </h2>
           <p className="mx-auto max-w-xl text-sm sm:text-base text-neutral-500 dark:text-neutral-400 leading-relaxed">
-            Join collectors and traders bidding in real time, with synchronized countdowns and consistent bid handling.
+            Join collectors and traders participating in auctions with transparent real-time updates and guaranteed execution safety.
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Button asChild variant="soft" size="lg" className="w-full sm:w-auto">

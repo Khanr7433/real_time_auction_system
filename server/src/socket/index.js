@@ -21,18 +21,12 @@ export function setupSocketAuth(io) {
 
       let decoded;
       try {
-        decoded = verifyToken(token);
-      } catch {
-        return next(new Error('Authentication error: Invalid or expired token'));
-      }
-
-      try {
-        if (await isTokenRevoked(token)) {
+        decoded = await verifyToken(token);
+      } catch (err) {
+        if (err.message === 'Token has been invalidated') {
           return next(new Error('Authentication error: Token has been invalidated'));
         }
-      } catch {
-        // Fail closed: accept the connection only when revocation can be verified.
-        return next(new Error('Authentication error: Session validation unavailable'));
+        return next(new Error('Authentication error: Invalid or expired token'));
       }
 
       const user = await User.findById(decoded.id);

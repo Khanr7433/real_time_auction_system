@@ -62,7 +62,7 @@ function ConfirmDialog({
       title={
         <span className="flex items-start gap-4">
           {tone === 'danger' && (
-            <span className="grid size-10 shrink-0 place-items-center rounded-full text-red-600 dark:text-red-400" aria-hidden="true">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full border border-red-500/40 text-red-600 dark:text-red-400" aria-hidden="true">
               <TriangleAlert className="size-5" />
             </span>
           )}

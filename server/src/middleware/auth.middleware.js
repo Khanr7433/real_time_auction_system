@@ -15,22 +15,16 @@ const authenticate = async (req, res, next) => {
 
     let decoded;
     try {
-      decoded = verifyToken(token);
-    } catch {
+      decoded = await verifyToken(token);
+    } catch (err) {
+      if (err.message === 'Token has been invalidated') {
+        return res.status(401).json({ error: 'Token has been invalidated. Please log in again.' });
+      }
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
 
     // Attach token to request for logout
     req.token = token;
-
-    try {
-      if (await isTokenRevoked(token)) {
-        return res.status(401).json({ error: 'Token has been invalidated. Please log in again.' });
-      }
-    } catch {
-      // Fail closed: an unverifiable revocation store must not grant access.
-      return res.status(503).json({ error: 'Session validation is temporarily unavailable. Please try again.' });
-    }
 
     // Fetch user from DB to ensure still valid and not suspended
     const user = await User.findById(decoded.id);
