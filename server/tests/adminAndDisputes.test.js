@@ -4,6 +4,8 @@ import User from '../src/models/User.js';
 import { Auction } from '../src/models/Auction.js';
 import { Bid } from '../src/models/Bid.js';
 import { Dispute } from '../src/models/Dispute.js';
+import { AuctionRemovalJob } from '../src/models/AuctionRemovalJob.js';
+import notificationService from '../src/services/notification.service.js';
 import { updateProfile } from '../src/controllers/user.controller.js';
 import { createDispute } from '../src/controllers/dispute.controller.js';
 import {
@@ -130,21 +132,46 @@ describe('User, Dispute & Admin Controller Hardening', () => {
     }
   });
 
-  test('deleteAdminAuction deletes related bids and emits supplied reason', async () => {
-    const origFindDel = Auction.findByIdAndDelete;
+  test('deleteAdminAuction resumes removal through the durable journal', async () => {
+    const origAuctionFind = Auction.findById;
+    const origAuctionUpdate = Auction.updateOne;
+    const origAuctionDelete = Auction.findByIdAndDelete;
     const origBidDel = Bid.deleteMany;
+    const origAdvance = AuctionRemovalJob.findOneAndUpdate;
+    const originalNotification = notificationService.sendNotification;
     let deletedBidFilter = null;
+    let closedStatus = null;
     let emitted = null;
+    let notified = 0;
+    let job = {
+      auctionId: '507f1f77bcf86cd799439011',
+      reason: 'Counterfeit item',
+      auctionTitle: 'Watch',
+      sellerId: '507f1f77bcf86cd799439022',
+      finalBid: 250,
+      images: [],
+      pendingImages: [],
+      stage: 'started',
+      notificationKey: 'auction-removed:507f1f77bcf86cd799439011',
+      notificationSent: false,
+    };
 
     try {
-      Auction.findByIdAndDelete = async () => ({
+      Auction.findById = () => ({ async lean() { return {
         _id: '507f1f77bcf86cd799439011',
         title: 'Watch',
         currentBid: 250,
         images: [],
-        sellerId: null,
-      });
+        sellerId: '507f1f77bcf86cd799439022',
+      }; } });
+      Auction.updateOne = async (_filter, update) => { closedStatus = update.$set.status; return {}; };
+      Auction.findByIdAndDelete = async () => ({});
+      AuctionRemovalJob.findOneAndUpdate = async (_filter, update) => {
+        job = { ...job, ...(update.$set || update.$setOnInsert || {}) };
+        return job;
+      };
       Bid.deleteMany = async (f) => { deletedBidFilter = f; };
+      notificationService.sendNotification = async () => { notified += 1; };
 
       const res = createMockRes();
       await deleteAdminAuction(
@@ -168,13 +195,80 @@ describe('User, Dispute & Admin Controller Hardening', () => {
       );
 
       assert.equal(res.statusCode, 200);
+      assert.equal(closedStatus, 'admin-terminated');
       assert.deepEqual(deletedBidFilter, { auctionId: '507f1f77bcf86cd799439011' });
+      assert.equal(notified, 1);
       assert.equal(emitted.evt, 'auction_ended');
       assert.equal(emitted.data.reason, 'Counterfeit item');
       assert.equal(emitted.data.finalBid, 250);
+      assert.equal(res.body.removalComplete, true);
+      assert.equal(job.stage, 'completed');
+      assert.equal(job.notificationSent, true);
     } finally {
-      Auction.findByIdAndDelete = origFindDel;
+      Auction.findById = origAuctionFind;
+      Auction.updateOne = origAuctionUpdate;
+      Auction.findByIdAndDelete = origAuctionDelete;
       Bid.deleteMany = origBidDel;
+      AuctionRemovalJob.findOneAndUpdate = origAdvance;
+      notificationService.sendNotification = originalNotification;
+    }
+  });
+
+  test('deleteAdminAuction returns a retryable result when bid removal fails', async () => {
+    const origAuctionFind = Auction.findById;
+    const origAuctionUpdate = Auction.updateOne;
+    const origAuctionDelete = Auction.findByIdAndDelete;
+    const origBidDel = Bid.deleteMany;
+    const origAdvance = AuctionRemovalJob.findOneAndUpdate;
+    let auctionDeleted = false;
+    let job = {
+      auctionId: '507f1f77bcf86cd799439033',
+      reason: 'Policy violation',
+      auctionTitle: 'Lamp',
+      sellerId: null,
+      finalBid: 40,
+      images: [],
+      pendingImages: [],
+      stage: 'started',
+      notificationKey: 'auction-removed:507f1f77bcf86cd799439033',
+      notificationSent: false,
+    };
+
+    try {
+      Auction.findById = () => ({ async lean() { return {
+        _id: '507f1f77bcf86cd799439033',
+        title: 'Lamp',
+        currentBid: 40,
+        images: [],
+        sellerId: null,
+      }; } });
+      Auction.updateOne = async () => ({});
+      Auction.findByIdAndDelete = async () => { auctionDeleted = true; };
+      AuctionRemovalJob.findOneAndUpdate = async (_filter, update) => {
+        job = { ...job, ...(update.$set || update.$setOnInsert || {}) };
+        return job;
+      };
+      Bid.deleteMany = async () => { throw new Error('write conflict'); };
+
+      const res = createMockRes();
+      await deleteAdminAuction(
+        { params: { id: '507f1f77bcf86cd799439033' }, body: {} },
+        res
+      );
+
+      // The listing stays unavailable for bidding and is not deleted yet.
+      assert.equal(res.statusCode, 202);
+      assert.equal(res.body.removalComplete, false);
+      assert.equal(res.body.stage, 'auction-closed');
+      assert.equal(auctionDeleted, false);
+      assert.equal(job.stage, 'auction-closed');
+      assert.match(job.lastError, /Bid removal failed/);
+    } finally {
+      Auction.findById = origAuctionFind;
+      Auction.updateOne = origAuctionUpdate;
+      Auction.findByIdAndDelete = origAuctionDelete;
+      Bid.deleteMany = origBidDel;
+      AuctionRemovalJob.findOneAndUpdate = origAdvance;
     }
   });
 

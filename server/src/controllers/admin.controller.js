@@ -1,14 +1,14 @@
 import notificationService from '../services/notification.service.js';
 import auctionTimerService from '../services/auctionTimer.service.js';
+import {
+  beginAuctionRemoval,
+  runAuctionRemoval,
+} from '../services/auctionRemoval.service.js';
 import User from '../models/User.js';
 import { Auction } from '../models/Auction.js';
 import { Bid } from '../models/Bid.js';
 import { Dispute } from '../models/Dispute.js';
-import {
-  cleanupStoredImages,
-  escapeRegex,
-  isValidObjectId,
-} from '../utils/validation.js';
+import { escapeRegex, isValidObjectId } from '../utils/validation.js';
 
 const SAFE_USER_PROJECTION =
   '-passwordHash -resetPasswordToken -resetPasswordExpires -emailVerificationOtpHash -emailVerificationOtpExpires -loginOtpHash -loginOtpExpires -otpAttempts';
@@ -299,25 +299,24 @@ export async function deleteAdminAuction(req, res) {
         ? rawReason.trim()
         : 'Violation of platform guidelines';
 
-    const deleted = await Auction.findByIdAndDelete(id);
-    if (!deleted) {
+    const { auction, job } = await beginAuctionRemoval({ auctionId: id, reason: reasonText });
+
+    // An existing job resumes even after the listing itself is gone.
+    if (!auction && !job) {
       return res.status(404).json({ error: 'Auction not found' });
     }
 
-    await Bid.deleteMany({ auctionId: id });
-    await cleanupStoredImages(deleted.images);
-    auctionTimerService.warningSent.delete(id);
+    const result = await runAuctionRemoval(job);
 
-    if (deleted.sellerId) {
-      notificationService
-        .sendNotification({
-          userId: deleted.sellerId,
-          type: 'system',
-          title: 'Listing Removed by Moderator',
-          message: `Your listing "${deleted.title}" was removed by an administrator. Reason: ${reasonText}.`,
-          data: { auctionId: id, auctionTitle: deleted.title },
-        })
-        .catch((err) => console.error('Failed to notify seller of removal:', err.message));
+    if (!result.complete) {
+      // 202 signals a retryable, partially applied removal rather than a failure.
+      return res.status(202).json({
+        message: result.error || 'Auction removal is incomplete. Retry to finish cleanup.',
+        removalComplete: false,
+        stage: result.stage,
+        pendingImages: result.pendingImages,
+        auctionId: id,
+      });
     }
 
     const io = req.app?.get?.('io');
@@ -326,13 +325,16 @@ export async function deleteAdminAuction(req, res) {
         auctionId: id,
         status: 'admin-terminated',
         winnerId: null,
-        finalBid: deleted.currentBid,
+        finalBid: result.finalBid,
         reason: reasonText,
       });
     }
 
     return res.status(200).json({
       message: 'Auction removed successfully and seller notified',
+      removalComplete: true,
+      stage: result.stage,
+      pendingImages: [],
     });
   } catch (error) {
     return res.status(500).json({ error: error.message || 'Failed to remove auction' });
