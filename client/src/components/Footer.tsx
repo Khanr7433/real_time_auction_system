@@ -4,7 +4,7 @@ import { Gavel } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="relative w-full bg-background/60 backdrop-blur-sm transition-colors mt-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-brand/40 before:to-transparent">
+    <footer className="relative w-full bg-background/60 backdrop-blur-sm transition-colors mt-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-brand/10 before:to-transparent before:[mask-image:linear-gradient(to_right,transparent,black_20%,black_80%,transparent)]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
           {/* Brand & Vision */}
@@ -18,7 +18,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Real-time auctions with sub-second synchronization, anti-sniping protection, and optimistic concurrency safety.
+              Real-time auctions with room-based bid updates, server-synchronized countdowns, and anti-sniping protection.
             </p>
           </div>
 
@@ -63,23 +63,36 @@ export function Footer() {
                 <span>MongoDB OCC bid locking</span>
               </li>
               <li className="flex items-center gap-1.5">
-                <span>Next.js 16 App Router</span>
+                <span>Next.js App Router</span>
               </li>
             </ul>
           </div>
 
-          {/* System Status & Standards */}
+          {/* Where to start */}
           <div className="space-y-3">
-            <h4 className="font-display text-xs font-semibold text-foreground">System status</h4>
-            <div className="p-3 rounded-lg border border-card-edge bg-card-fill space-y-2">
-              <div className="flex items-center gap-2 text-xs text-foreground font-medium">
-                <span className="size-2 rounded-full bg-emerald-500" />
-                <span>Operational</span>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                All WebSocket clusters and database replicas operating with sub-second latency.
-              </p>
-            </div>
+            <h4 className="font-display text-xs font-semibold text-foreground">Get started</h4>
+            <ul className="space-y-2 text-xs text-muted-foreground">
+              <li>
+                <Link href="/auctions" className="hover:text-foreground transition-colors">
+                  Browse live listings
+                </Link>
+              </li>
+              <li>
+                <Link href="/dashboard/create" className="hover:text-foreground transition-colors">
+                  List an item
+                </Link>
+              </li>
+              <li>
+                <Link href="/register" className="hover:text-foreground transition-colors">
+                  Create an account
+                </Link>
+              </li>
+              <li>
+                <Link href="/forgot-password" className="hover:text-foreground transition-colors">
+                  Reset a password
+                </Link>
+              </li>
+            </ul>
           </div>
         </div>
 
