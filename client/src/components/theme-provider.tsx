@@ -37,11 +37,12 @@ export function ThemeProvider({
   defaultTheme?: Theme
   storageKey?: string
 }) {
-  // The server cannot see localStorage, so start from the default and read
-  // the stored choice after mount. ThemeScript has already set the class,
-  // so nothing flashes in between.
-  const [theme, setThemeState] = useState<Theme>(defaultTheme)
+  // The pre-paint script is the first-paint source of truth. Reading the stored
+  // value during the first render (client only) keeps hydration from applying
+  // the default theme over an already-correct `light` class.
+  const [theme, setThemeState] = useState<Theme>(() => readStored(storageKey, defaultTheme))
 
+  // Keep state in sync when another tab or the storage key changes.
   useEffect(() => {
     setThemeState(readStored(storageKey, defaultTheme))
   }, [storageKey, defaultTheme])
