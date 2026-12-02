@@ -13,68 +13,38 @@ class NotificationService {
   /**
    * Persists a notification to MongoDB and delivers it via WebSocket if the user is connected.
    */
-  async sendNotification({ userId, type, title, message, data = {}, notificationKey = null }) {
+  async sendNotification({ userId, type, title, message, data = {} }) {
     if (!userId || !type || !message) {
       throw new Error('userId, type, and message are required for notifications');
     }
 
-    const notification = await this.persistNotification({
+    const notification = await Notification.create({
       userId,
       type,
-      title,
+      title: title || '',
       message,
       data,
-      notificationKey,
+      isRead: false,
     });
-
-    // A duplicate key means the retry reuses the existing record; do not re-emit.
-    if (notification.duplicate) {
-      return notification.record;
-    }
 
     if (this.io) {
       const userRoom = `user:${userId.toString()}`;
       const payload = {
-        _id: notification.record._id.toString(),
+        _id: notification._id.toString(),
         userId: userId.toString(),
         type,
-        title: notification.record.title,
-        message: notification.record.message,
-        data: notification.record.data,
+        title: notification.title,
+        message: notification.message,
+        data: notification.data,
         isRead: false,
-        createdAt: notification.record.createdAt,
+        createdAt: notification.createdAt,
       };
 
       this.io.to(userRoom).emit(type, payload);
       this.io.to(userRoom).emit('notification', payload);
     }
 
-    return notification.record;
-  }
-
-  /**
-   * Inserts the notification, converting a duplicate notificationKey into the
-   * existing record so retried operations never create a second notification.
-   */
-  async persistNotification({ userId, type, title, message, data, notificationKey }) {
-    try {
-      const record = await Notification.create({
-        userId,
-        type,
-        title: title || '',
-        message,
-        data,
-        isRead: false,
-        notificationKey,
-      });
-      return { record, duplicate: false };
-    } catch (err) {
-      if (err?.code === 11000 && notificationKey) {
-        const existing = await Notification.findOne({ notificationKey }).lean();
-        if (existing) return { record: existing, duplicate: true };
-      }
-      throw err;
-    }
+    return notification;
   }
 
   /**

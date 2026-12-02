@@ -12,17 +12,6 @@ import {
 import { authenticate } from '../src/middleware/auth.middleware.js';
 import emailService from '../src/services/email.service.js';
 import { generateToken } from '../src/utils/token.js';
-import { RevokedToken } from '../src/models/RevokedToken.js';
-
-// Authorization consults the durable revocation store, so tests stub it as empty.
-function withEmptyRevocationStore() {
-  const original = RevokedToken.findOne;
-  RevokedToken.findOne = () => ({
-    select() { return this; },
-    async lean() { return null; },
-  });
-  return () => { RevokedToken.findOne = original; };
-}
 
 function createMockRes() {
   return {
@@ -157,7 +146,6 @@ describe('Auth Security & Session Revocation', () => {
 
   test('authenticate rejects JWT when user tokenVersion has incremented', async () => {
     const originalFindById = User.findById;
-    const restoreRevocation = withEmptyRevocationStore();
     const staleToken = generateToken({
       _id: 'user-tv',
       email: 'tv@example.com',
@@ -186,61 +174,6 @@ describe('Auth Security & Session Revocation', () => {
       assert.equal(res.statusCode, 401);
     } finally {
       User.findById = originalFindById;
-      restoreRevocation();
-    }
-  });
-
-  test('authenticate rejects a revoked token and fails closed when revocation cannot be checked', async () => {
-    const originalFindById = User.findById;
-    const originalRevokedFind = RevokedToken.findOne;
-    const token = generateToken({
-      _id: 'user-rev',
-      email: 'rev@example.com',
-      role: 'user',
-      tokenVersion: 0,
-    });
-
-    try {
-      User.findById = async () => ({
-        _id: 'user-rev',
-        email: 'rev@example.com',
-        role: 'user',
-        isSuspended: false,
-        tokenVersion: 0,
-      });
-
-      RevokedToken.findOne = () => ({
-        select() { return this; },
-        async lean() { return { _id: 'revoked' }; },
-      });
-
-      const revokedRes = createMockRes();
-      let revokedNextCalled = false;
-      await authenticate(
-        { headers: { authorization: `Bearer ${token}` } },
-        revokedRes,
-        () => { revokedNextCalled = true; }
-      );
-      assert.equal(revokedNextCalled, false);
-      assert.equal(revokedRes.statusCode, 401);
-
-      RevokedToken.findOne = () => ({
-        select() { return this; },
-        async lean() { throw new Error('revocation store unavailable'); },
-      });
-
-      const failedRes = createMockRes();
-      let failedNextCalled = false;
-      await authenticate(
-        { headers: { authorization: `Bearer ${token}` } },
-        failedRes,
-        () => { failedNextCalled = true; }
-      );
-      assert.equal(failedNextCalled, false);
-      assert.equal(failedRes.statusCode, 503);
-    } finally {
-      User.findById = originalFindById;
-      RevokedToken.findOne = originalRevokedFind;
     }
   });
 

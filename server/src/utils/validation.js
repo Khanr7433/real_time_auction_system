@@ -98,18 +98,13 @@ export function cleanupUploadedFiles(files) {
 }
 
 /**
- * Removes persisted /uploads/* image paths from server/uploads and Cloudinary URLs.
- * Returns the URLs that could not be removed so callers can retry instead of
- * treating a failed deletion as success.
+ * Removes persisted /uploads/* image paths from server/uploads and Cloudinary URLs safely.
  */
 export async function cleanupStoredImages(images) {
-  const failed = [];
-  if (!Array.isArray(images)) return { failed };
-
+  if (!Array.isArray(images)) return;
   const remoteDeletions = [];
   for (const imgUrl of images) {
-    if (typeof imgUrl !== 'string' || !imgUrl) continue;
-
+    if (typeof imgUrl !== 'string') continue;
     if (imgUrl.startsWith('/uploads/')) {
       try {
         const filename = path.basename(imgUrl);
@@ -118,33 +113,20 @@ export async function cleanupStoredImages(images) {
           fs.unlinkSync(filepath);
         }
       } catch {
-        failed.push(imgUrl);
+        // Ignore cleanup failure
       }
-      continue;
+    } else {
+      try {
+        const parsed = new URL(imgUrl);
+        if (parsed.hostname === 'res.cloudinary.com') {
+          remoteDeletions.push(deleteFromCloudinary(imgUrl).catch(() => {}));
+        }
+      } catch {
+        // Ignore non-URL strings
+      }
     }
-
-    let parsed;
-    try {
-      parsed = new URL(imgUrl);
-    } catch {
-      // Non-URL strings carry no stored asset to delete.
-      continue;
-    }
-
-    if (parsed.hostname !== 'res.cloudinary.com') continue;
-
-    remoteDeletions.push(
-      deleteFromCloudinary(imgUrl).then(
-        () => null,
-        () => imgUrl
-      )
-    );
   }
-
-  const remoteResults = await Promise.all(remoteDeletions);
-  for (const url of remoteResults) {
-    if (url) failed.push(url);
+  if (remoteDeletions.length > 0) {
+    await Promise.allSettled(remoteDeletions);
   }
-
-  return { failed };
 }

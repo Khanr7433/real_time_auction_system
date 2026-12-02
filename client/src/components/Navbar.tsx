@@ -7,7 +7,6 @@ import { useAuth } from "@/context/AuthContext";
 import { useSocket } from "@/context/SocketContext";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { useToast } from "@/components/Toast";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { MenuToggle } from "@/components/menu-toggle";
 import {
@@ -21,7 +20,6 @@ import {
 
 export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
-  const { addToast } = useToast();
   const { socket } = useSocket();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -87,18 +85,6 @@ export function Navbar() {
       socket.off("notification", handleNewNotification);
     };
   }, [socket, isAuthenticated]);
-
-  const handleLogout = async () => {
-    const result = await logout();
-    if (!result.success && result.error) {
-      addToast({
-        type: "error",
-        title: "Signed out on this device only",
-        message: result.error,
-        duration: 9000,
-      });
-    }
-  };
 
   return (
     <header
@@ -185,7 +171,7 @@ export function Navbar() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={handleLogout}
+                onClick={() => logout()}
                 className="text-neutral-500 hover:text-red-500 dark:hover:text-red-400"
               >
                 <LogOut className="size-4 mr-1" />
@@ -268,7 +254,7 @@ export function Navbar() {
                 type="button"
                 className="w-full text-left text-sm font-medium py-1.5 text-red-500 flex items-center gap-2 cursor-pointer"
                 onClick={() => {
-                  void handleLogout();
+                  logout();
                   setMobileMenuOpen(false);
                 }}
               >
