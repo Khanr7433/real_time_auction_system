@@ -6,10 +6,10 @@ import { getDatabaseStatus } from '../src/config/db.js';
 
 describe('Server Architecture & Modules Sanity Test', () => {
   test('Token utility functions are defined', async () => {
-    const { generateToken, verifyToken, isTokenInvalidated } = await import('../src/utils/token.js');
+    const { generateToken, verifyToken, isTokenRevoked } = await import('../src/utils/token.js');
     assert.equal(typeof generateToken, 'function');
     assert.equal(typeof verifyToken, 'function');
-    assert.equal(typeof isTokenInvalidated, 'function');
+    assert.equal(typeof isTokenRevoked, 'function');
   });
 
   test('Config object contains required server settings', async () => {

@@ -1,15 +1,57 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import config from '../config/index.js';
+import { RevokedToken } from '../models/RevokedToken.js';
 
-// Bounded in-memory token blocklist mapping token -> expiration timestamp (ms)
-const tokenBlocklist = new Map();
+const TOKEN_DIGEST_ALGORITHM = 'sha256';
 
-const pruneTokenBlocklist = (nowMs = Date.now()) => {
-  for (const [token, expiresAtMs] of tokenBlocklist.entries()) {
-    if (expiresAtMs <= nowMs) {
-      tokenBlocklist.delete(token);
-    }
+// Digests are stored instead of raw tokens so credentials never reach the database.
+const tokenDigest = (token) =>
+  crypto.createHash(TOKEN_DIGEST_ALGORITHM).update(token).digest('hex');
+
+const resolveTokenExpiry = (token) => {
+  const decoded = jwt.decode(token);
+  if (decoded && typeof decoded.exp === 'number') {
+    return new Date(decoded.exp * 1000);
   }
+  return null;
+};
+
+/**
+ * Persists a revocation until the token's own JWT expiry. Already expired tokens
+ * need no record because signature verification rejects them.
+ */
+const revokeToken = async (token) => {
+  if (!token || typeof token !== 'string') return null;
+
+  const expiresAt = resolveTokenExpiry(token);
+  if (!expiresAt || expiresAt.getTime() <= Date.now()) return null;
+
+  const digest = tokenDigest(token);
+  await RevokedToken.updateOne(
+    { tokenDigest: digest },
+    { $setOnInsert: { tokenDigest: digest, expiresAt } },
+    { upsert: true }
+  );
+
+  return expiresAt;
+};
+
+/**
+ * Checks the durable revocation store. TTL deletion is asynchronous, so the
+ * expiry predicate is part of correctness, not just an index optimization.
+ */
+const isTokenRevoked = async (token) => {
+  if (!token || typeof token !== 'string') return false;
+
+  const record = await RevokedToken.findOne({
+    tokenDigest: tokenDigest(token),
+    expiresAt: { $gt: new Date() },
+  })
+    .select('_id')
+    .lean();
+
+  return Boolean(record);
 };
 
 const generateToken = (user) => {
@@ -27,42 +69,15 @@ const generateToken = (user) => {
   );
 };
 
-const verifyToken = (token) => {
-  if (isTokenInvalidated(token)) {
-    throw new Error('Token has been invalidated');
-  }
-  return jwt.verify(token, config.jwtSecret);
-};
-
-const invalidateToken = (token) => {
-  if (!token || typeof token !== 'string') return;
-  pruneTokenBlocklist();
-
-  let expiresAtMs = Date.now() + 24 * 60 * 60 * 1000;
-  try {
-    const decoded = jwt.decode(token);
-    if (decoded && typeof decoded.exp === 'number') {
-      expiresAtMs = decoded.exp * 1000;
-    }
-  } catch {
-    // Fall back to 24h cap if token is unparseable
-  }
-
-  if (expiresAtMs > Date.now()) {
-    tokenBlocklist.set(token, expiresAtMs);
-  }
-};
-
-const isTokenInvalidated = (token) => {
-  pruneTokenBlocklist();
-  return tokenBlocklist.has(token);
-};
+const verifyToken = (token) => jwt.verify(token, config.jwtSecret);
 
 export {
   generateToken,
   verifyToken,
-  invalidateToken,
-  isTokenInvalidated,
-  pruneTokenBlocklist,
-  tokenBlocklist,
+  revokeToken,
+  isTokenRevoked,
+  tokenDigest,
+  resolveTokenExpiry,
+  revokeToken as invalidateToken,
+  isTokenRevoked as isTokenInvalidated,
 };
