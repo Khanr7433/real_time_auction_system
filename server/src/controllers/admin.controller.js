@@ -10,6 +10,9 @@ import {
   isValidObjectId,
 } from '../utils/validation.js';
 
+const SAFE_USER_PROJECTION =
+  '-passwordHash -resetPasswordToken -resetPasswordExpires -emailVerificationOtpHash -emailVerificationOtpExpires -loginOtpHash -loginOtpExpires -otpAttempts';
+
 const VALID_USER_ROLES = new Set(['user', 'admin']);
 const VALID_AUCTION_STATUSES = new Set(['pending', 'live', 'completed', 'unsold', 'admin-terminated']);
 const VALID_DISPUTE_STATUSES = new Set(['open', 'resolved', 'dismissed']);
@@ -129,9 +132,6 @@ export async function getUsers(req, res) {
     } else if (req.query.status === 'active') {
       filter.isSuspended = false;
     }
-
-const SAFE_USER_PROJECTION =
-  '-passwordHash -resetPasswordToken -resetPasswordExpires -emailVerificationOtpHash -emailVerificationOtpExpires -loginOtpHash -loginOtpExpires -otpAttempts';
 
     const [users, total] = await Promise.all([
       User.find(filter)
