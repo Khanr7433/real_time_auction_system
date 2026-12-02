@@ -37,7 +37,7 @@ export interface AuthContextType {
   register: (email: string, password: string, displayName: string) => Promise<AuthActionResult>;
   verifyEmailOtp: (email: string, otp: string) => Promise<AuthActionResult>;
   resendVerificationOtp: (email: string) => Promise<AuthActionResult>;
-  logout: () => Promise<void>;
+  logout: () => Promise<AuthActionResult>;
   updateUser: (updatedData: Partial<User>) => void;
 }
 

@@ -219,17 +219,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (): Promise<AuthActionResult> => {
+    let revocationError: string | undefined;
     try {
       await api.post('/auth/logout', {});
-    } catch {
-      // Ignore network errors on logout
+    } catch (err: any) {
+      // The session is cleared locally either way, but the user must know when
+      // the server could not confirm revocation.
+      revocationError =
+        err instanceof ApiError
+          ? err.message
+          : 'Server-side session revocation could not be confirmed.';
     } finally {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
       setToken(null);
       setUser(null);
     }
+
+    if (revocationError) {
+      return {
+        success: false,
+        error: `${revocationError} You have been signed out on this device, but other devices may stay signed in until the token expires.`,
+      };
+    }
+
+    return { success: true };
   }, []);
 
   const updateUser = useCallback((updatedData: Partial<User>) => {
