@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
-import { generateToken, invalidateToken } from '../utils/token.js';
+import { generateToken, revokeToken } from '../utils/token.js';
 import emailService from '../services/email.service.js';
 
 const GENERIC_FORGOT_PASSWORD_MESSAGE =
@@ -351,13 +351,18 @@ const resendLoginOtp = async (req, res, next) => {
 const logout = async (req, res, next) => {
   try {
     const token = req.token || (req.headers.authorization && req.headers.authorization.split(' ')[1]);
-    if (token) {
-      invalidateToken(token);
+    if (!token) {
+      return res.status(400).json({ error: 'Authentication token is required to log out' });
     }
+
+    // Persist revocation before reporting success so other instances reject the token.
+    await revokeToken(token);
 
     return res.status(200).json({ message: 'Logout successful. Session invalidated.' });
   } catch (err) {
-    next(err);
+    return res.status(503).json({
+      error: 'Logout could not be confirmed because session revocation failed. Please try again.',
+    });
   }
 };
 

@@ -1,4 +1,4 @@
-import { verifyToken } from '../utils/token.js';
+import { verifyToken, isTokenRevoked } from '../utils/token.js';
 import User from '../models/User.js';
 import registerBiddingHandlers from './bidding.handler.js';
 
@@ -22,11 +22,17 @@ export function setupSocketAuth(io) {
       let decoded;
       try {
         decoded = verifyToken(token);
-      } catch (err) {
-        if (err.message === 'Token has been invalidated') {
+      } catch {
+        return next(new Error('Authentication error: Invalid or expired token'));
+      }
+
+      try {
+        if (await isTokenRevoked(token)) {
           return next(new Error('Authentication error: Token has been invalidated'));
         }
-        return next(new Error('Authentication error: Invalid or expired token'));
+      } catch {
+        // Fail closed: accept the connection only when revocation can be verified.
+        return next(new Error('Authentication error: Session validation unavailable'));
       }
 
       const user = await User.findById(decoded.id);
